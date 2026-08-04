@@ -44,7 +44,7 @@ export default function BottomNavigation({ pathname }: BottomNavigationProps) {
   return (
     <nav
       aria-label="주요 메뉴"
-      className="fixed inset-x-0 bottom-0 z-10 flex h-[10%] min-h-14 justify-center bg-white shadow-[0_-1px_10px_3px_#cecece]"
+      className="fixed inset-x-0 bottom-0 z-10 flex h-[calc(72px+env(safe-area-inset-bottom))] justify-center border-t border-[var(--line)] bg-[var(--surface)] shadow-[0_-4px_18px_rgba(36,21,14,0.06)]"
     >
       {navigationItems.map((item) => {
         const isActive = isActiveRoute(activePathname, item.href);
@@ -53,16 +53,18 @@ export default function BottomNavigation({ pathname }: BottomNavigationProps) {
           <Link
             aria-current={isActive ? "page" : undefined}
             aria-label={item.label}
-            className="m-auto inline-block w-1/5 max-w-[85px] p-[5px] text-center"
+            className={`relative flex min-h-[72px] w-1/5 max-w-[88px] flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-bold transition-colors ${isActive ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
             href={item.href}
             key={item.href}
           >
             <Image
               alt=""
-              className="h-auto w-[70%] p-[5%]"
+              className="h-5 w-5 object-contain"
               priority={item.href === "/"}
               src={isActive ? item.activeIcon : item.icon}
             />
+            <span>{item.label}</span>
+            {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-1 rounded-full bg-[var(--primary)]" />}
           </Link>
         );
       })}

@@ -5,6 +5,11 @@ import { FormEvent, useState } from "react";
 import StoreList from "@/components/discovery/StoreList";
 import { storePreviews } from "@/features/discovery/search";
 import { setStoredSessionUser, useSessionUser } from "@/features/auth/session";
+import { AppButton } from "@/components/ui/AppButton";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { TextField } from "@/components/ui/TextField";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 const alarms = [
   { id: 1, content: "호랑이식당 롯데영등포점 예약 완료", detail: "2022.00.00(월) 00:00 성인 0명" },
@@ -13,7 +18,7 @@ const alarms = [
 ];
 
 function PageFrame({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-xl px-5 pt-10"><h1 className="text-2xl font-bold">{title}</h1>{description && <p className="mt-1 text-sm text-stone-600">{description}</p>}<div className="mt-7">{children}</div></main>;
+  return <main className="mx-auto w-full max-w-xl px-5 pt-6"><PageHeader title={title} />{description && <p className="mt-1 text-sm leading-6 text-[var(--text-muted)]">{description}</p>}<div className="mt-6">{children}</div></main>;
 }
 
 export function LoginScreen() {
@@ -27,22 +32,22 @@ export function LoginScreen() {
     window.location.assign("/");
   }
 
-  return <PageFrame title="로그인"><form className="space-y-3" onSubmit={login}><input className="w-full rounded-xl border p-3" onChange={(event) => setId(event.target.value)} placeholder="아이디" required value={id} /><input className="w-full rounded-xl border p-3" onChange={(event) => setPassword(event.target.value)} placeholder="비밀번호" required type="password" value={password} /><button className="w-full rounded-xl bg-orange-500 py-3 font-semibold text-white" type="submit">로그인</button></form><p className="mt-5 text-center text-sm">계정이 없으신가요? <Link className="text-orange-600 underline" href="/signup">회원가입</Link></p></PageFrame>;
+  return <PageFrame title="로그인"><form className="space-y-4 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5" onSubmit={login}><TextField id="login-id" label="아이디" onChange={(event) => setId(event.target.value)} placeholder="아이디를 입력하세요" required value={id} /><TextField id="login-password" label="비밀번호" onChange={(event) => setPassword(event.target.value)} placeholder="비밀번호를 입력하세요" required type="password" value={password} /><AppButton fullWidth type="submit">로그인</AppButton></form><p className="mt-5 text-center text-sm text-[var(--text-muted)]">계정이 없으신가요? <Link className="font-bold text-[var(--primary)] underline" href="/signup">회원가입</Link></p></PageFrame>;
 }
 
 export function SignupScreen() {
-  return <PageFrame title="회원가입"><div className="space-y-3"><button className="w-full rounded-xl bg-green-600 py-3 font-semibold text-white" type="button">네이버로 시작하기</button><button className="w-full rounded-xl bg-yellow-300 py-3 font-semibold" type="button">카카오로 시작하기</button><Link className="block rounded-xl bg-orange-500 py-3 text-center font-semibold text-white" href="/login">일반 회원가입 하기</Link></div><p className="mt-5 text-center text-sm">이미 계정이 있으신가요? <Link className="text-orange-600 underline" href="/login">로그인 하기</Link></p></PageFrame>;
+  return <PageFrame title="회원가입"><div className="space-y-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5"><AppButton fullWidth variant="secondary">네이버로 시작하기</AppButton><AppButton fullWidth variant="ghost">카카오로 시작하기</AppButton><Link className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white" href="/login">일반 회원가입 하기</Link></div><p className="mt-5 text-center text-sm text-[var(--text-muted)]">이미 계정이 있으신가요? <Link className="font-bold text-[var(--primary)] underline" href="/login">로그인 하기</Link></p></PageFrame>;
 }
 
 function LoginRequired({ children }: { children: React.ReactNode }) {
   const user = useSessionUser();
   if (user) return <>{children}</>;
-  return <div className="rounded-xl bg-orange-50 p-6 text-center"><p>로그인이 필요합니다.</p><Link className="mt-4 inline-block rounded-xl bg-orange-500 px-4 py-3 font-semibold text-white" href="/login">로그인하러 가기</Link></div>;
+  return <EmptyState action={<Link className="font-bold text-[var(--primary)] underline" href="/login">로그인하러 가기</Link>} description="웨이팅과 예약 내역은 로그인 후 확인할 수 있어요." title="로그인이 필요합니다." />;
 }
 
 export function MyWaitScreen({ initialTab = "wait", history = false }: { initialTab?: "wait" | "reserve"; history?: boolean }) {
   const [tab, setTab] = useState(initialTab);
-  return <PageFrame description={history ? "지난 웨이팅/예약 내역을 확인하세요!" : "웨이팅/예약 내역을 확인하세요!"} title={history ? "웨이팅/예약 내역" : "나의 웨이링"}><LoginRequired><div className="flex rounded-xl bg-orange-50 p-1"><button className={tab === "wait" ? "flex-1 rounded-lg bg-white py-2 font-semibold" : "flex-1 py-2"} onClick={() => setTab("wait")} type="button">웨이팅</button><button className={tab === "reserve" ? "flex-1 rounded-lg bg-white py-2 font-semibold" : "flex-1 py-2"} onClick={() => setTab("reserve")} type="button">예약</button></div><div className="mt-6 rounded-xl border border-orange-100 p-5"><h2 className="font-semibold">{tab === "wait" ? "원격 웨이팅" : "방문 예약"}</h2><p className="mt-3 text-sm text-stone-600">{history ? "신청 내역이 없습니다." : tab === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."}</p>{!history && <Link className="mt-4 inline-block text-sm text-orange-600 underline" href={tab === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {tab === "wait" ? "웨이팅" : "예약"} 내역</Link>}</div></LoginRequired></PageFrame>;
+  return <PageFrame description={history ? "지난 웨이팅과 예약 내역을 확인하세요." : "진행 중인 웨이팅과 예약을 확인하세요."} title={history ? "웨이팅·예약 내역" : "나의 웨이링"}><LoginRequired><SegmentedControl items={[{ label: "웨이팅", value: "wait" }, { label: "예약", value: "reserve" }]} label="내역 종류" onChange={setTab} value={tab} /><div className="mt-5"><EmptyState action={!history ? <Link className="font-bold text-[var(--primary)] underline" href={tab === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {tab === "wait" ? "웨이팅" : "예약"} 내역 보기</Link> : undefined} description={history ? "신청 내역이 없습니다." : tab === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."} title={tab === "wait" ? "원격 웨이팅" : "방문 예약"} /></div></LoginRequired></PageFrame>;
 }
 
 export function LikedScreen() {
@@ -51,15 +56,15 @@ export function LikedScreen() {
 
 export function AlarmScreen() {
   const [items, setItems] = useState(alarms);
-  return <PageFrame title="알림">{items.length ? <div className="space-y-3">{items.map((alarm) => <article className="flex items-center justify-between gap-3 rounded-xl border border-orange-100 p-4" key={alarm.id}><Link className="min-w-0" href={alarm.content.includes("예약") ? "/my-wait/reserve" : "/my-wait"}><p className="font-medium">{alarm.content}</p><p className="mt-1 text-xs text-stone-500">{alarm.detail}</p></Link><button className="text-sm text-orange-600" onClick={() => setItems((current) => current.filter((item) => item.id !== alarm.id))} type="button">지우기</button></article>)}</div> : <p className="rounded-xl bg-orange-50 p-6 text-center text-stone-600">도착한 알림 내역이 없습니다.</p>}</PageFrame>;
+  return <PageFrame title="알림">{items.length ? <div className="space-y-3">{items.map((alarm) => <article className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4" key={alarm.id}><Link className="min-w-0 flex-1" href={alarm.content.includes("예약") ? "/my-wait/reserve" : "/my-wait"}><p className="font-bold text-[var(--text-strong)]">{alarm.content}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{alarm.detail}</p></Link><button aria-label={`${alarm.content} 알림 삭제`} className="min-h-11 px-2 text-sm font-bold text-[var(--primary)]" onClick={() => setItems((current) => current.filter((item) => item.id !== alarm.id))} type="button">삭제</button></article>)}</div> : <EmptyState description="새로 도착한 알림이 없어요." title="알림이 없습니다." />}</PageFrame>;
 }
 
 export function EtcScreen() {
   const user = useSessionUser();
-  return <PageFrame title="더보기"><div className="rounded-xl bg-orange-50 p-5"><p className="text-lg">{user ? <><strong>{user.nickname}</strong>님, 환영합니다.</> : "로그인이 필요합니다."}</p>{user && <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm"><Stat label="웨이팅" value={`${user.wait ?? 0}회`} /><Stat label="예약" value={`${user.reserve ?? 0}회`} /><Stat label="리뷰" value={`${user.review ?? 0}개`} /><Stat label="포인트" value={`${user.point ?? 0}p`} /></div>}</div><nav className="mt-6 divide-y rounded-xl border border-orange-100">{user ? <><MenuLink href="/etc/my-wait" label="웨이팅/예약 내역" /><MenuLink href="/etc/review" label="리뷰 내역" /></> : <MenuLink href="/login" label="로그인" />}<MenuLink href="#" label="공지사항" /><MenuLink href="#" label="1:1 문의" /></nav></PageFrame>;
+  return <PageFrame title="더보기"><div className="rounded-3xl bg-[var(--surface-warm)] p-5"><p className="text-lg text-[var(--text-strong)]">{user ? <><strong>{user.nickname}</strong>님, 환영합니다.</> : "로그인이 필요합니다."}</p>{user && <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm"><Stat label="웨이팅" value={`${user.wait ?? 0}회`} /><Stat label="예약" value={`${user.reserve ?? 0}회`} /><Stat label="리뷰" value={`${user.review ?? 0}개`} /><Stat label="포인트" value={`${user.point ?? 0}p`} /></div>}</div><nav className="mt-6 divide-y overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">{user ? <><MenuLink href="/etc/my-wait" label="웨이팅/예약 내역" /><MenuLink href="/etc/review" label="리뷰 내역" /></> : <MenuLink href="/login" label="로그인" />}<MenuLink href="#" label="공지사항" /><MenuLink href="#" label="1:1 문의" /></nav></PageFrame>;
 }
 
-function Stat({ label, value }: { label: string; value: string }) { return <div><p className="text-stone-500">{label}</p><p className="mt-1 font-semibold text-orange-600">{value}</p></div>; }
-function MenuLink({ href, label }: { href: string; label: string }) { return href === "#" ? <p className="p-4 text-stone-500">{label}</p> : <Link className="block p-4" href={href}>{label}</Link>; }
+function Stat({ label, value }: { label: string; value: string }) { return <div><p className="text-[var(--text-muted)]">{label}</p><p className="mt-1 font-bold text-[var(--primary)]">{value}</p></div>; }
+function MenuLink({ href, label }: { href: string; label: string }) { return href === "#" ? <p className="min-h-12 p-4 text-[var(--text-muted)]">{label}</p> : <Link className="flex min-h-12 items-center p-4 font-bold text-[var(--text-default)]" href={href}>{label}</Link>; }
 
-export function ReviewHistoryScreen() { return <PageFrame description="작성한 리뷰 내역을 확인하세요!" title="리뷰 내역"><LoginRequired><p className="rounded-xl bg-orange-50 p-6 text-center text-stone-600">리뷰 작성 내역이 없습니다.</p></LoginRequired></PageFrame>; }
+export function ReviewHistoryScreen() { return <PageFrame description="작성한 리뷰 내역을 확인하세요." title="리뷰 내역"><LoginRequired><EmptyState description="첫 번째 리뷰를 작성해 맛집 경험을 남겨보세요." title="작성한 리뷰가 없습니다." /></LoginRequired></PageFrame>; }

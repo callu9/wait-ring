@@ -4,20 +4,20 @@
 import React, { Component } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 
-import Login from "./pages/user/Login";
-import Signup from "./pages/user/Signup";
+import Login from "./legacy-pages/user/Login";
+import Signup from "./legacy-pages/user/Signup";
 
-import Main from "./pages/main/Main";
-import Search from "./pages/search/Search";
-import MyWait from "./pages/my-wait/MyWait";
-import Liked from "./pages/liked/Liked";
-import Etc from "./pages/etc/Etc";
-import EtcMyWait from "./pages/etc/EtcMyWait";
-import EtcReview from "./pages/etc/EtcReview";
+import Main from "./legacy-pages/main/Main";
+import Search from "./legacy-pages/search/Search";
+import MyWait from "./legacy-pages/my-wait/MyWait";
+import Liked from "./legacy-pages/liked/Liked";
+import Etc from "./legacy-pages/etc/Etc";
+import EtcMyWait from "./legacy-pages/etc/EtcMyWait";
+import EtcReview from "./legacy-pages/etc/EtcReview";
 
-import Alarm from "./pages/alarm/Alarm";
-import SearchResult from "./pages/search/SearchResult";
-import Store from "./pages/store/Store";
+import Alarm from "./legacy-pages/alarm/Alarm";
+import SearchResult from "./legacy-pages/search/SearchResult";
+import Store from "./legacy-pages/store/Store";
 import MenuBar from "./component/MenuBar";
 import Calendar from "./component/Calendar";
 

@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { render, screen } from "@testing-library/react";
+import HomePage from "./app/page";
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+test("renders the Wait-Ring migration foundation", () => {
+  render(<HomePage />);
+
+  expect(
+    screen.getByRole("heading", { name: "Wait-Ring" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Migration foundation ready")).toBeInTheDocument();
 });

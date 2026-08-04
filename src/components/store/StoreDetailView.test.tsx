@@ -12,3 +12,9 @@ test("opens an accessible photo dialog", async () => {
 
   expect(screen.getByRole("dialog", { name: "매장 사진 확대" })).toBeInTheDocument();
 });
+
+test("explains unavailable actions next to disabled CTAs", () => {
+  render(<StoreDetailView store={{ ...store, reservationFlag: false, waitingFlag: false }} />);
+
+  expect(screen.getByText("현재 웨이팅과 예약을 이용할 수 없습니다.")).toBeInTheDocument();
+});

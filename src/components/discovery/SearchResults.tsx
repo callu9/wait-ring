@@ -34,7 +34,7 @@ export default function SearchResults({ keyword }: { keyword: string }) {
       <PageHeader backHref="/search" title="검색 결과" />
       <SearchForm initialKeyword={keyword} />
       <div className="mt-6 flex items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="검색 필터">
+        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="검색 필터">
           {filters.map((filter) => (
             <FilterChip
               key={filter.value}
@@ -69,7 +69,7 @@ export default function SearchResults({ keyword }: { keyword: string }) {
         {stores.length > 0 ? (
           <StoreList stores={stores} />
         ) : (
-          <div className="mt-4"><EmptyState action={<Link className="font-bold text-[var(--primary)] underline" href="/search">다시 검색하기</Link>} description={`“${keyword}”와 일치하는 매장을 찾지 못했어요.`} title="검색 결과가 없습니다." /></div>
+          <div className="mt-4"><EmptyState action={<Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/search">다시 검색하기</Link>} description={`“${keyword}”와 일치하는 매장을 찾지 못했어요.`} title="검색 결과가 없습니다." /></div>
         )}
       </section>
     </main>

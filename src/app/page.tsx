@@ -30,6 +30,7 @@ export default function HomePage() {
         <h2 className="text-xl font-extrabold text-[var(--text-strong)]">내 주변 웨이팅</h2>
         <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
           <Image alt="로그인 후 주변 매장을 확인할 수 있습니다." className="h-auto w-full" src={locationImage} />
+          <div className="px-4 pb-4 text-center"><p className="text-sm text-[var(--text-muted)]">로그인하면 내 주변 웨이팅 맛집을 볼 수 있어요.</p><Link className="mt-2 inline-flex min-h-11 items-center px-2 text-sm font-bold text-[var(--primary)] underline" href="/login">로그인하고 주변 맛집 보기</Link></div>
         </div>
       </section>
       <section className="mt-10">

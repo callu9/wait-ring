@@ -16,11 +16,16 @@ export default function StoreDetailView({ store }: { store: StoreDetail }) {
   const [adultCount, setAdultCount] = useState(0);
   const [childCount, setChildCount] = useState(0);
   const [reservationTime, setReservationTime] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "failure">("idle");
 
   async function copyAddress() {
-    await navigator.clipboard?.writeText(store.areaDetail);
-    setCopied(true);
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(store.areaDetail);
+      setCopyStatus("success");
+    } catch {
+      setCopyStatus("failure");
+    }
   }
 
   return (
@@ -33,7 +38,7 @@ export default function StoreDetailView({ store }: { store: StoreDetail }) {
             <button className="mt-2 min-h-11 text-left text-sm text-[var(--text-muted)] underline" onClick={copyAddress} type="button">
               {store.areaDetail} ({store.areaDong})
             </button>
-            {copied && <p aria-live="polite" className="mt-1 text-sm font-bold text-[var(--primary)]" role="status">주소를 복사했습니다.</p>}
+            {copyStatus !== "idle" && <p aria-live="polite" className="mt-1 text-sm font-bold text-[var(--primary)]" role="status">{copyStatus === "success" ? "주소를 복사했습니다." : "주소를 복사하지 못했습니다. 직접 선택해 복사해주세요."}</p>}
           </div>
           <span className="shrink-0 text-sm font-bold text-[var(--primary)]">♥ {store.liked}</span>
         </div>
@@ -96,6 +101,7 @@ export default function StoreDetailView({ store }: { store: StoreDetail }) {
           {store.reservationFlag ? "예약 가능" : "예약 불가"}
         </AppButton>
       </div>
+      {(!store.waitingFlag || !store.reservationFlag) && <p className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom)+64px)] z-10 mx-auto w-full max-w-xl bg-[var(--surface)] px-5 pb-1 text-center text-xs text-[var(--text-muted)]" role="status">{!store.waitingFlag && !store.reservationFlag ? "현재 웨이팅과 예약을 이용할 수 없습니다." : !store.waitingFlag ? "현재 웨이팅을 이용할 수 없습니다." : "현재 예약을 이용할 수 없습니다."}</p>}
 
       <AppDialog onClose={() => setModal(null)} open={modal === "photo"} title="매장 사진 확대"><Image alt={`${store.name} 확대 사진`} className="mt-5 h-auto w-full rounded-2xl" height={640} src={selectedImage} unoptimized width={640} /></AppDialog>
       <AppDialog onClose={() => setModal(null)} open={modal === "wait"} title="웨이팅 신청"><p className="mt-3 text-sm text-[var(--text-muted)]">대기 예상 시간은 25분입니다.</p><Counter label="성인" value={adultCount} onChange={setAdultCount} /><Counter label="아동" value={childCount} onChange={setChildCount} /><AppButton className="mt-5" disabled={adultCount === 0} fullWidth>웨이팅 신청하기</AppButton></AppDialog>

@@ -4,7 +4,7 @@ import type { StorePreview } from "@/features/discovery/search";
 
 export default function StoreCard({ store }: { store: StorePreview }) {
   return (
-    <article className="w-56 shrink-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_8px_24px_rgba(36,21,14,0.06)]">
+    <article className="w-56 shrink-0 snap-start overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_8px_24px_rgba(36,21,14,0.06)]">
       <Link className="block rounded-xl" href={`/store/${store.id}`}>
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
           <Image

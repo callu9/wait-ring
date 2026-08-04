@@ -47,7 +47,8 @@ function LoginRequired({ children }: { children: React.ReactNode }) {
 
 export function MyWaitScreen({ initialTab = "wait", history = false }: { initialTab?: "wait" | "reserve"; history?: boolean }) {
   const [tab, setTab] = useState(initialTab);
-  return <PageFrame description={history ? "지난 웨이팅과 예약 내역을 확인하세요." : "진행 중인 웨이팅과 예약을 확인하세요."} title={history ? "웨이팅·예약 내역" : "나의 웨이링"}><LoginRequired><SegmentedControl items={[{ label: "웨이팅", value: "wait" }, { label: "예약", value: "reserve" }]} label="내역 종류" onChange={setTab} value={tab} /><div className="mt-5"><EmptyState action={!history ? <Link className="font-bold text-[var(--primary)] underline" href={tab === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {tab === "wait" ? "웨이팅" : "예약"} 내역 보기</Link> : undefined} description={history ? "신청 내역이 없습니다." : tab === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."} title={tab === "wait" ? "원격 웨이팅" : "방문 예약"} /></div></LoginRequired></PageFrame>;
+  const panelId = "wait-history-panel";
+  return <PageFrame description={history ? "지난 웨이팅과 예약 내역을 확인하세요." : "진행 중인 웨이팅과 예약을 확인하세요."} title={history ? "웨이팅·예약 내역" : "나의 웨이링"}><LoginRequired><SegmentedControl items={[{ label: "웨이팅", value: "wait" }, { label: "예약", value: "reserve" }]} label="내역 종류" onChange={setTab} panelId={panelId} value={tab} /><div aria-labelledby={`${panelId}-tab-${tab}`} className="mt-5" id={panelId} role="tabpanel"><EmptyState action={!history ? <Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href={tab === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {tab === "wait" ? "웨이팅" : "예약"} 내역 보기</Link> : undefined} description={history ? "신청 내역이 없습니다." : tab === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."} title={tab === "wait" ? "원격 웨이팅" : "방문 예약"} /></div></LoginRequired></PageFrame>;
 }
 
 export function LikedScreen() {
@@ -56,7 +57,8 @@ export function LikedScreen() {
 
 export function AlarmScreen() {
   const [items, setItems] = useState(alarms);
-  return <PageFrame title="알림">{items.length ? <div className="space-y-3">{items.map((alarm) => <article className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4" key={alarm.id}><Link className="min-w-0 flex-1" href={alarm.content.includes("예약") ? "/my-wait/reserve" : "/my-wait"}><p className="font-bold text-[var(--text-strong)]">{alarm.content}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{alarm.detail}</p></Link><button aria-label={`${alarm.content} 알림 삭제`} className="min-h-11 px-2 text-sm font-bold text-[var(--primary)]" onClick={() => setItems((current) => current.filter((item) => item.id !== alarm.id))} type="button">삭제</button></article>)}</div> : <EmptyState description="새로 도착한 알림이 없어요." title="알림이 없습니다." />}</PageFrame>;
+  const [deletedAlarm, setDeletedAlarm] = useState("");
+  return <PageFrame title="알림"><p aria-live="polite" className="sr-only" role="status">{deletedAlarm}</p>{items.length ? <div className="space-y-3">{items.map((alarm) => <article className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4" key={alarm.id}><Link className="min-w-0 flex-1" href={alarm.content.includes("예약") ? "/my-wait/reserve" : "/my-wait"}><p className="font-bold text-[var(--text-strong)]">{alarm.content}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{alarm.detail}</p></Link><button aria-label={`${alarm.content} 알림 삭제`} className="grid size-11 place-items-center text-sm font-bold text-[var(--primary)]" onClick={() => { setItems((current) => current.filter((item) => item.id !== alarm.id)); setDeletedAlarm("알림을 삭제했습니다."); }} type="button">삭제</button></article>)}</div> : <EmptyState description="새로 도착한 알림이 없어요." title="알림이 없습니다." />}</PageFrame>;
 }
 
 export function EtcScreen() {

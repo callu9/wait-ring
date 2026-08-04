@@ -18,6 +18,30 @@ declare const storage: {
     reviewContent: string;
     nickname: string;
   }>;
+  storeDetail: Array<{
+    id: number;
+    name: string;
+    areaDong: string;
+    areaDetail: string;
+    review: number;
+    reviewNum: number;
+    liked: number;
+    keywords: string[];
+    openTime: string;
+    closeTime: string;
+    closeDay: string;
+    images: string[];
+    menus: Array<{ id: number; name: string; price: number; detail: string; imageUrl: string }>;
+    reviews: Array<{
+      id: number;
+      review: string;
+      reviewContent: string;
+      nickname: string;
+      timestamp: string;
+    }>;
+    waitingFlag: boolean;
+    reservationFlag: boolean;
+  }>;
 };
 
 export default storage;

@@ -40,6 +40,10 @@ export function getStoredSessionUser(): SessionUser | null {
   }
 }
 
+export function setStoredSessionUser(user: SessionUser) {
+  window.sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user] = useState<SessionUser | null>(() => getStoredSessionUser());
 

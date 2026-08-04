@@ -32,23 +32,24 @@ export function LoginScreen() {
     window.location.assign("/");
   }
 
-  return <PageFrame title="로그인"><form className="space-y-4 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5" onSubmit={login}><TextField id="login-id" label="아이디" onChange={(event) => setId(event.target.value)} placeholder="아이디를 입력하세요" required value={id} /><TextField id="login-password" label="비밀번호" onChange={(event) => setPassword(event.target.value)} placeholder="비밀번호를 입력하세요" required type="password" value={password} /><AppButton fullWidth type="submit">로그인</AppButton></form><p className="mt-5 text-center text-sm text-[var(--text-muted)]">계정이 없으신가요? <Link className="font-bold text-[var(--primary)] underline" href="/signup">회원가입</Link></p></PageFrame>;
+  return <PageFrame title="로그인"><form className="space-y-4 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5" onSubmit={login}><TextField id="login-id" label="아이디" onChange={(event) => setId(event.target.value)} placeholder="아이디를 입력하세요" required value={id} /><TextField id="login-password" label="비밀번호" onChange={(event) => setPassword(event.target.value)} placeholder="비밀번호를 입력하세요" required type="password" value={password} /><AppButton fullWidth type="submit">로그인</AppButton></form><p className="mt-5 text-center text-sm text-[var(--text-muted)]">계정이 없으신가요? <Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/signup">회원가입</Link></p></PageFrame>;
 }
 
 export function SignupScreen() {
-  return <PageFrame title="회원가입"><div className="space-y-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5"><AppButton fullWidth variant="secondary">네이버로 시작하기</AppButton><AppButton fullWidth variant="ghost">카카오로 시작하기</AppButton><Link className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white" href="/login">일반 회원가입 하기</Link></div><p className="mt-5 text-center text-sm text-[var(--text-muted)]">이미 계정이 있으신가요? <Link className="font-bold text-[var(--primary)] underline" href="/login">로그인 하기</Link></p></PageFrame>;
+  return <PageFrame title="회원가입"><div className="space-y-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5"><AppButton fullWidth variant="secondary">네이버로 시작하기</AppButton><AppButton fullWidth variant="ghost">카카오로 시작하기</AppButton><Link className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white" href="/login">일반 회원가입 하기</Link></div><p className="mt-5 text-center text-sm text-[var(--text-muted)]">이미 계정이 있으신가요? <Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/login">로그인 하기</Link></p></PageFrame>;
 }
 
 function LoginRequired({ children }: { children: React.ReactNode }) {
   const user = useSessionUser();
   if (user) return <>{children}</>;
-  return <EmptyState action={<Link className="font-bold text-[var(--primary)] underline" href="/login">로그인하러 가기</Link>} description="웨이팅과 예약 내역은 로그인 후 확인할 수 있어요." title="로그인이 필요합니다." />;
+  return <EmptyState action={<Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/login">로그인하러 가기</Link>} description="웨이팅과 예약 내역은 로그인 후 확인할 수 있어요." title="로그인이 필요합니다." />;
 }
 
 export function MyWaitScreen({ initialTab = "wait", history = false }: { initialTab?: "wait" | "reserve"; history?: boolean }) {
   const [tab, setTab] = useState(initialTab);
   const panelId = "wait-history-panel";
-  return <PageFrame description={history ? "지난 웨이팅과 예약 내역을 확인하세요." : "진행 중인 웨이팅과 예약을 확인하세요."} title={history ? "웨이팅·예약 내역" : "나의 웨이링"}><LoginRequired><SegmentedControl items={[{ label: "웨이팅", value: "wait" }, { label: "예약", value: "reserve" }]} label="내역 종류" onChange={setTab} panelId={panelId} value={tab} /><div aria-labelledby={`${panelId}-tab-${tab}`} className="mt-5" id={panelId} role="tabpanel"><EmptyState action={!history ? <Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href={tab === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {tab === "wait" ? "웨이팅" : "예약"} 내역 보기</Link> : undefined} description={history ? "신청 내역이 없습니다." : tab === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."} title={tab === "wait" ? "원격 웨이팅" : "방문 예약"} /></div></LoginRequired></PageFrame>;
+  const panel = (kind: "wait" | "reserve") => <EmptyState action={!history ? <Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href={kind === "wait" ? "/etc/my-wait" : "/etc/my-wait/reserve"}>지난 {kind === "wait" ? "웨이팅" : "예약"} 내역 보기</Link> : undefined} description={history ? "신청 내역이 없습니다." : kind === "wait" ? "원격 웨이팅 신청한 매장이 없습니다." : "방문 예약 매장이 없습니다."} title={kind === "wait" ? "원격 웨이팅" : "방문 예약"} />;
+  return <PageFrame description={history ? "지난 웨이팅과 예약 내역을 확인하세요." : "진행 중인 웨이팅과 예약을 확인하세요."} title={history ? "웨이팅·예약 내역" : "나의 웨이링"}><LoginRequired><SegmentedControl items={[{ label: "웨이팅", value: "wait" }, { label: "예약", value: "reserve" }]} label="내역 종류" onChange={setTab} panelId={panelId} value={tab} /><div aria-labelledby={`${panelId}-tab-wait`} className="mt-5" hidden={tab !== "wait"} id={`${panelId}-wait`} role="tabpanel">{panel("wait")}</div><div aria-labelledby={`${panelId}-tab-reserve`} className="mt-5" hidden={tab !== "reserve"} id={`${panelId}-reserve`} role="tabpanel">{panel("reserve")}</div></LoginRequired></PageFrame>;
 }
 
 export function LikedScreen() {

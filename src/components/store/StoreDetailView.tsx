@@ -93,15 +93,17 @@ export default function StoreDetailView({ store }: { store: StoreDetail }) {
         </div>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 mx-auto flex w-full max-w-xl gap-2 border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_-4px_18px_rgba(36,21,14,0.08)]">
+      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 mx-auto w-full max-w-xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_-4px_18px_rgba(36,21,14,0.08)]">
+        {(!store.waitingFlag || !store.reservationFlag) && <p className="mb-2 text-center text-xs text-[var(--text-muted)]" role="status">{!store.waitingFlag && !store.reservationFlag ? "현재 웨이팅과 예약을 이용할 수 없습니다." : !store.waitingFlag ? "현재 웨이팅을 이용할 수 없습니다." : "현재 예약을 이용할 수 없습니다."}</p>}
+        <div className="flex gap-2">
         <AppButton className="flex-1" disabled={!store.waitingFlag} onClick={() => setModal("wait")} variant="secondary">
           {store.waitingFlag ? "웨이팅 가능" : "웨이팅 불가"}
         </AppButton>
         <AppButton className="flex-1" disabled={!store.reservationFlag} onClick={() => setModal("reserve")}>
           {store.reservationFlag ? "예약 가능" : "예약 불가"}
         </AppButton>
+        </div>
       </div>
-      {(!store.waitingFlag || !store.reservationFlag) && <p className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom)+64px)] z-10 mx-auto w-full max-w-xl bg-[var(--surface)] px-5 pb-1 text-center text-xs text-[var(--text-muted)]" role="status">{!store.waitingFlag && !store.reservationFlag ? "현재 웨이팅과 예약을 이용할 수 없습니다." : !store.waitingFlag ? "현재 웨이팅을 이용할 수 없습니다." : "현재 예약을 이용할 수 없습니다."}</p>}
 
       <AppDialog onClose={() => setModal(null)} open={modal === "photo"} title="매장 사진 확대"><Image alt={`${store.name} 확대 사진`} className="mt-5 h-auto w-full rounded-2xl" height={640} src={selectedImage} unoptimized width={640} /></AppDialog>
       <AppDialog onClose={() => setModal(null)} open={modal === "wait"} title="웨이팅 신청"><p className="mt-3 text-sm text-[var(--text-muted)]">대기 예상 시간은 25분입니다.</p><Counter label="성인" value={adultCount} onChange={setAdultCount} /><Counter label="아동" value={childCount} onChange={setChildCount} /><AppButton className="mt-5" disabled={adultCount === 0} fullWidth>웨이팅 신청하기</AppButton></AppDialog>

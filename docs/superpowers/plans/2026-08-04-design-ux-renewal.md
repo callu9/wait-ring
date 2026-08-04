@@ -31,6 +31,7 @@
 | `src/components/ui/IconButton.tsx` | 아이콘 전용 접근성 버튼 |
 | `src/components/ui/TextField.tsx` | 레이블·힌트·오류가 연결된 입력 |
 | `src/components/ui/FilterChip.tsx` | 선택 가능한 필터/키워드 칩 |
+| `src/components/ui/KeywordLink.tsx` | 검색 결과로 이동하는 링크 칩 |
 | `src/components/ui/SegmentedControl.tsx` | 키보드 조작 가능한 탭형 단일 선택 |
 | `src/components/ui/EmptyState.tsx` | 빈 상태 안내와 선택 행동 |
 | `src/components/ui/AppDialog.tsx` | 포커스 트랩과 복귀를 갖춘 다이얼로그 |
@@ -53,6 +54,7 @@
 - Create: `src/components/ui/IconButton.tsx`
 - Create: `src/components/ui/TextField.tsx`
 - Create: `src/components/ui/FilterChip.tsx`
+- Create: `src/components/ui/KeywordLink.tsx`
 - Create: `src/components/ui/EmptyState.tsx`
 - Test: `src/components/ui/AppButton.test.tsx`
 - Test: `src/components/ui/TextField.test.tsx`
@@ -62,6 +64,7 @@
 - Produces `AppButton`, `IconButton`, `TextField`, `FilterChip`, `EmptyState` for all following screen tasks.
 - `TextField` accepts `label`, `hint`, `error`, and native input attributes.
 - `FilterChip` accepts `selected: boolean`, `onClick`, and visible children.
+- `KeywordLink` accepts `href: string` and visible children, and renders a Next.js `Link` rather than a button.
 
 - [ ] **Step 1: 버튼·입력·칩의 실패 테스트를 작성한다.**
 
@@ -69,7 +72,11 @@
 render(<AppButton disabled>웨이팅 신청</AppButton>);
 expect(screen.getByRole("button", { name: "웨이팅 신청" })).toBeDisabled();
 
-render(<TextField error="아이디를 입력하세요" label="아이디" />);
+render(<AppButton loading>웨이팅 신청</AppButton>);
+expect(screen.getByRole("button", { name: "처리 중" })).toHaveAttribute("aria-busy", "true");
+expect(screen.getByRole("button", { name: "처리 중" })).toBeDisabled();
+
+render(<TextField error="아이디를 입력하세요" id="login-id" label="아이디" />);
 expect(screen.getByLabelText("아이디")).toHaveAttribute("aria-describedby");
 expect(screen.getByText("아이디를 입력하세요")).toHaveAttribute("role", "alert");
 
@@ -100,6 +107,7 @@ Expected: FAIL because the components do not exist.
   --primary-pressed: #8f3607;
   --primary-soft: #fde9dd;
   --focus: #155eef;
+  --danger: #b42318;
 }
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -110,10 +118,11 @@ Expected: FAIL because the components do not exist.
 export type AppButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "destructive";
   fullWidth?: boolean;
+  loading?: boolean;
 };
 
-export function AppButton({ variant = "primary", fullWidth = false, className, ...props }: AppButtonProps) {
-  return <button className={cx(baseClass, variantClass[variant], fullWidth && "w-full", className)} {...props} />;
+export function AppButton({ variant = "primary", fullWidth = false, loading = false, className, disabled, children, ...props }: AppButtonProps) {
+  return <button aria-busy={loading || undefined} className={cx(baseClass, variantClass[variant], fullWidth && "w-full", className)} disabled={disabled || loading} {...props}>{loading ? "처리 중" : children}</button>;
 }
 
 export type TextFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "id"> & {
@@ -124,7 +133,7 @@ export type TextFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "
 };
 ```
 
-`classNames.ts`에는 falsy 값을 제거해 공백으로 결합하는 `cx(...values: Array<string | false | null | undefined>): string`을 구현한다. `IconButton`은 `aria-label`을 필수 prop으로 만들고, `EmptyState`는 `title`, `description`, `action?: ReactNode`를 받는다.
+`classNames.ts`에는 falsy 값을 제거해 공백으로 결합하는 `cx(...values: Array<string | false | null | undefined>): string`을 구현한다. `IconButton`은 `aria-label`을 필수 prop으로 만들고, `EmptyState`는 `title`, `description`, `action?: ReactNode`를 받는다. `KeywordLink`는 현재 `FilterChip`과 같은 시각 토큰을 사용하되 `next/link`로 이동을 수행한다.
 
 - [ ] **Step 4: 컴포넌트 테스트와 lint를 통과시킨다.**
 
@@ -156,16 +165,25 @@ git commit -m "feat: add accessible UI primitives"
 
 ```tsx
 const user = userEvent.setup();
-render(<SegmentedControl items={[{ value: "wait", label: "웨이팅" }, { value: "reserve", label: "예약" }]} onChange={onChange} value="wait" />);
+render(<SegmentedControl items={[{ value: "wait", label: "웨이팅" }, { value: "reserve", label: "예약" }]} label="내역 종류" onChange={onChange} value="wait" />);
+screen.getByRole("tab", { name: "웨이팅" }).focus();
 await user.keyboard("{ArrowRight}");
 expect(onChange).toHaveBeenCalledWith("reserve");
 
 const trigger = document.createElement("button");
 document.body.append(trigger);
 trigger.focus();
-render(<AppDialog onClose={onClose} open title="사진 확대"><button>첫 제어</button></AppDialog>);
-await user.keyboard("{Escape}");
+const { rerender } = render(<AppDialog onClose={onClose} open title="사진 확대"><button>첫 제어</button></AppDialog>);
+expect(screen.getByRole("button", { name: "닫기" })).toHaveFocus();
+await user.tab({ shift: true });
+expect(screen.getByRole("button", { name: "첫 제어" })).toHaveFocus();
+await user.click(screen.getByRole("button", { name: "닫기" }));
 expect(onClose).toHaveBeenCalledTimes(1);
+rerender(<AppDialog onClose={onClose} open={false} title="사진 확대"><button>첫 제어</button></AppDialog>);
+expect(trigger).toHaveFocus();
+rerender(<AppDialog onClose={onClose} open title="사진 확대"><button>첫 제어</button></AppDialog>);
+await user.keyboard("{Escape}");
+expect(onClose).toHaveBeenCalledTimes(2);
 ```
 
 - [ ] **Step 2: 실패를 확인한다.**
@@ -194,7 +212,7 @@ export function AppDialog({ open, onClose, title, children, initialFocusRef }: A
 
 Run: `npm test -- --runTestsByPath src/components/ui/SegmentedControl.test.tsx src/components/ui/AppDialog.test.tsx`
 
-Expected: PASS; Escape 닫기와 선택 값 변경을 모두 검증한다.
+Expected: PASS; 방향키 선택, 초기 포커스, Tab/Shift+Tab 순환, 닫기 버튼, Escape, 포커스 복귀를 모두 검증한다.
 
 - [ ] **Step 5: 커밋한다.**
 
@@ -245,7 +263,7 @@ export function PageHeader({ title, backHref, action }: {
 }
 ```
 
-`AppShell`은 `pb-[calc(72px+env(safe-area-inset-bottom))]`을, `BottomNavigation`은 `h-[72px]`와 `pb-[env(safe-area-inset-bottom)]`을 사용한다. 각 메뉴 링크에는 이미지 아래 보이는 `span` 레이블을 추가하고 활성 상태는 `aria-current`, 글자 굵기, 인디케이터를 함께 적용한다. `layout.tsx`의 제목과 설명은 한국어 서비스명으로 갱신한다.
+`AppShell`은 `pb-[calc(72px+env(safe-area-inset-bottom))]`을 사용한다. `BottomNavigation`의 외부 고정 영역은 `h-[calc(72px+env(safe-area-inset-bottom))]`으로 만들고, 내부 메뉴 행에는 최소 72px 높이를 준다. 따라서 안전 영역이 34px여도 각 메뉴 링크의 조작 영역은 44px보다 작아지지 않는다. 각 메뉴 링크에는 이미지 아래 보이는 `span` 레이블을 추가하고 활성 상태는 `aria-current`, 글자 굵기, 인디케이터를 함께 적용한다. `layout.tsx`의 제목과 설명은 한국어 서비스명으로 갱신한다.
 
 - [ ] **Step 4: 앱 셸 테스트와 전체 lint를 통과시킨다.**
 
@@ -275,7 +293,7 @@ git commit -m "feat: renew application navigation shell"
 - Create: `src/components/discovery/StoreCard.test.tsx`
 
 **Interfaces:**
-- Consumes `AppButton`, `FilterChip`, `EmptyState`, `PageHeader`.
+- Consumes `AppButton`, `FilterChip`, `KeywordLink`, `EmptyState`, `PageHeader`.
 - `SearchForm` continues to accept `initialKeyword?: string` and routes a trimmed query to `/search/[keyword]`.
 - `StoreCard` continues to accept `StorePreview` and links to `/store/[id]`.
 
@@ -291,6 +309,9 @@ render(<SearchForm />);
 await user.type(screen.getByLabelText("매장 검색"), "  버거  ");
 await user.click(screen.getByRole("button", { name: "검색" }));
 expect(push).toHaveBeenCalledWith("/search/%EB%B2%84%EA%B1%B0");
+
+render(<SearchLanding />);
+expect(screen.getByRole("link", { name: "#함바그" })).toHaveAttribute("href", "/search/%ED%95%A8%EB%B0%94%EA%B7%B8");
 ```
 
 - [ ] **Step 2: 실패를 확인한다.**
@@ -303,7 +324,7 @@ Expected: FAIL because availability text and the revised control semantics are a
 
 `SearchForm`에는 보이는 레이블, 검색 아이콘/텍스트 버튼, 값이 있을 때만 나타나는 `aria-label="검색어 지우기"` 버튼을 추가한다. `StoreCard`에는 평점·지역·태그와 별개로 웨이팅/예약 가능 상태 텍스트를 넣고, 전체 카드 링크 안에 중첩 버튼을 만들지 않는다. `StoreList`는 가로 목록에서 `snap-x`와 충분한 끝 여백을, 세로 목록에서 1열 모바일/2열 넓은 화면 레이아웃을 사용한다.
 
-홈은 `PageHeader`와 섹션 헤더를 사용해 브랜드 인사, 인기 매장, 주변 매장 안내, 리뷰를 재구성한다. `SearchLanding`은 인기 순위와 추천 칩을, `SearchResults`는 `FilterChip`과 명시적 정렬 레이블 및 `EmptyState`를 사용한다.
+홈은 `PageHeader`와 섹션 헤더를 사용해 브랜드 인사, 인기 매장, 주변 매장 안내, 리뷰를 재구성한다. `SearchLanding`의 인기 검색어와 추천 키워드는 모두 `KeywordLink`로 `/search/${encodeURIComponent(keyword)}`에 이동시킨다. `SearchResults`만 상태 변경용 `FilterChip`과 명시적 정렬 레이블 및 `EmptyState`를 사용한다.
 
 - [ ] **Step 4: 검색 상호작용과 홈 회귀를 검증한다.**
 

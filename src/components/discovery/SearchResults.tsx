@@ -10,6 +10,10 @@ import {
 } from "@/features/discovery/search";
 import SearchForm from "./SearchForm";
 import StoreList from "./StoreList";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/layout/PageHeader";
+import Link from "next/link";
 
 const filters: { label: string; value: AvailabilityFilter }[] = [
   { label: "전체", value: "all" },
@@ -27,22 +31,19 @@ export default function SearchResults({ keyword }: { keyword: string }) {
 
   return (
     <main className="mx-auto w-full max-w-xl px-5 pt-6">
+      <PageHeader backHref="/search" title="검색 결과" />
       <SearchForm initialKeyword={keyword} />
       <div className="mt-6 flex items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="검색 필터">
+        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="검색 필터">
           {filters.map((filter) => (
-            <button
-              className={
-                availability === filter.value
-                  ? "rounded-full bg-orange-500 px-3 py-2 text-sm text-white"
-                  : "rounded-full bg-orange-50 px-3 py-2 text-sm text-orange-700"
-              }
+            <FilterChip
               key={filter.value}
               onClick={() => setAvailability(filter.value)}
+              selected={availability === filter.value}
               type="button"
             >
               {filter.label}
-            </button>
+            </FilterChip>
           ))}
         </div>
         {stores.length > 0 && (
@@ -52,7 +53,7 @@ export default function SearchResults({ keyword }: { keyword: string }) {
         )}
         {stores.length > 0 && (
           <select
-            className="rounded-lg border border-orange-200 bg-white px-2 py-2 text-sm"
+            className="min-h-11 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm"
             id="store-sort"
             onChange={(event) => setSort(event.target.value as StoreSort)}
             value={sort}
@@ -64,11 +65,11 @@ export default function SearchResults({ keyword }: { keyword: string }) {
         )}
       </div>
       <section className="mt-6">
-        <h1 className="sr-only">{keyword} 검색 결과</h1>
+        <h2 className="text-lg font-extrabold text-[var(--text-strong)]"><span className="text-[var(--primary)]">{keyword}</span> 검색 결과</h2>
         {stores.length > 0 ? (
           <StoreList stores={stores} />
         ) : (
-          <p className="rounded-xl bg-orange-50 p-6 text-center text-stone-600">검색 결과가 없습니다.</p>
+          <div className="mt-4"><EmptyState action={<Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/search">다시 검색하기</Link>} description={`“${keyword}”와 일치하는 매장을 찾지 못했어요.`} title="검색 결과가 없습니다." /></div>
         )}
       </section>
     </main>

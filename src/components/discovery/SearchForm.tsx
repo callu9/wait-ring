@@ -2,6 +2,8 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppButton } from "@/components/ui/AppButton";
+import { IconButton } from "@/components/ui/IconButton";
 
 type SearchFormProps = {
   initialKeyword?: string;
@@ -18,21 +20,22 @@ export default function SearchForm({ initialKeyword = "" }: SearchFormProps) {
   }
 
   return (
-    <form className="flex gap-2" onSubmit={handleSubmit}>
-      <label className="sr-only" htmlFor="store-search">
-        매장 검색
-      </label>
+    <form className="space-y-2" onSubmit={handleSubmit}>
+      <label className="block text-sm font-bold text-[var(--text-strong)]" htmlFor="store-search">매장 검색</label>
+      <div className="flex gap-2">
+      <div className="relative min-w-0 flex-1">
       <input
-        className="min-w-0 flex-1 rounded-full border border-orange-200 bg-white px-4 py-3 outline-none focus:border-orange-500"
+        className="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] py-3 pl-4 pr-12 text-base text-[var(--text-strong)] placeholder:text-[var(--text-muted)]"
         id="store-search"
         onChange={(event) => setKeyword(event.target.value)}
         placeholder="검색어를 입력하세요."
         type="search"
         value={keyword}
       />
-      <button className="rounded-full bg-orange-500 px-5 font-semibold text-white" type="submit">
-        검색
-      </button>
+      {keyword && <IconButton aria-label="검색어 지우기" className="absolute right-0 top-0" onClick={() => setKeyword("")}>×</IconButton>}
+      </div>
+      <AppButton type="submit">검색</AppButton>
+      </div>
     </form>
   );
 }

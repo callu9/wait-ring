@@ -2,7 +2,7 @@
 
 ## Description
 원격 웨이팅 서비스로, 인기 음식점 정보 제공 및 리뷰 공유,
-음식점 웨이팅/예약 신청을 위한 리액트 웹앱입니다.
+음식점 웨이팅/예약 신청을 위한 Next.js 웹앱입니다.
 
 <img src="./readme-assets/waitring5.gif" /> 
 <img src="./readme-assets/waitring8.gif" />
@@ -20,10 +20,9 @@
 
 ### Goals
 
-+ 화면 설계를 기반으로 화면을 만들 수 있다
-+ 재사용성을 위해, 최대한 작은 컴포넌트 단위로 분리할 수 있다
-+ 라우팅을 통해 SPA를 구현할 수 있다
-+ <s>미디어쿼리를 통해 반응형 웹을 만들 수 있다</s>
++ Next.js App Router와 TypeScript 기반으로 화면을 구현한다
++ Tailwind CSS로 공통 UI와 반응형 레이아웃을 구성한다
++ 파일 시스템 라우팅으로 검색·매장·웨이팅·사용자 흐름을 제공한다
 
 
 ## Quick Start
@@ -34,7 +33,16 @@ npm install
 ```
 + run
 ```
-npm start
+npm run dev
+```
+
+### Scripts
+
+```bash
+npm run dev    # local development
+npm run lint   # ESLint
+npm test       # Jest
+npm run build  # production build
 ```
 
 

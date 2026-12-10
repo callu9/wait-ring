@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useState } from "react";
+import { MAX_STORE_IDS, storesUrl, type StoresResponse } from "./api";
 import type { Store } from "./store";
 
 // 탭이 열려 있는 동안 한 번 받은 매장은 다시 묻지 않는다. null 은 서버에 없는 매장이다.
@@ -8,20 +9,24 @@ import type { Store } from "./store";
 const cache = new Map<number, Store | null>();
 const inflight = new Map<number, Promise<void>>();
 
-/** 아직 받지 않은 매장만 한 번에 묻는다. 다른 화면이 이미 묻고 있는 매장은 그 요청을 기다린다. */
+/**
+ * 아직 받지 않은 매장만 묻는다. 서버가 한 번에 받는 수(MAX_STORE_IDS)씩 나눠 보낸다.
+ * 다른 화면이 이미 묻고 있는 매장은 그 요청을 기다린다.
+ */
 function load(ids: number[]) {
   const fresh = ids.filter((id) => !inflight.has(id));
-  if (fresh.length > 0) {
-    const request = fetch(`/api/stores?ids=${fresh.join(",")}`)
+  for (let start = 0; start < fresh.length; start += MAX_STORE_IDS) {
+    const chunk = fresh.slice(start, start + MAX_STORE_IDS);
+    const request = fetch(storesUrl(chunk))
       .then((response) => {
         if (!response.ok) throw new Error(`매장 요청 실패: ${response.status}`);
-        return response.json() as Promise<Store[]>;
+        return response.json() as Promise<StoresResponse>;
       })
       .then((list) => {
-        for (const id of fresh) cache.set(id, list.find((store) => store.id === id) ?? null);
+        for (const id of chunk) cache.set(id, list.find((store) => store.id === id) ?? null);
       })
-      .finally(() => fresh.forEach((id) => inflight.delete(id)));
-    fresh.forEach((id) => inflight.set(id, request));
+      .finally(() => chunk.forEach((id) => inflight.delete(id)));
+    chunk.forEach((id) => inflight.set(id, request));
   }
   return Promise.all(ids.map((id) => inflight.get(id)));
 }

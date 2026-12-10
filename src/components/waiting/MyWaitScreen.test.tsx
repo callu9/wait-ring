@@ -3,7 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import { stores } from "@/server/stores";
 import { dateKey, joinWait, login, reserve, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
-import { serveStoresApi } from "@/test-utils/storesApi";
 import { HistoryScreen } from "./HistoryScreen";
 import { MyWaitScreen } from "./MyWaitScreen";
 
@@ -17,7 +16,6 @@ beforeEach(() => {
   window.localStorage.clear();
   reload();
   mockPush.mockClear();
-  serveStoresApi();
 });
 
 test("asks a logged-out visitor to log in", () => {

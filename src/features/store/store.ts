@@ -1,11 +1,35 @@
-import { stores, type Store } from "@/data/stores";
+// 매장 타입과 매장 값으로 계산하는 순수 함수. 서버와 브라우저가 함께 쓰므로 매장 데이터는 여기서 가져오지 않는다.
 
-export type { Store };
-export { stores };
+export type Menu = { name: string; price: number; detail: string; signature?: boolean };
+export type StoreReview = { nickname: string; rating: number; content: string; date: string };
 
-export function getStore(id: number): Store | null {
-  return stores.find((store) => store.id === id) ?? null;
-}
+export type Store = {
+  id: number;
+  name: string;
+  category: string;
+  areaDong: string;
+  address: string;
+  lat: number;
+  lng: number;
+  rating: number;
+  reviewCount: number;
+  liked: number;
+  keywords: string[];
+  openTime: string;
+  closeTime: string;
+  closeDay: string;
+  images: string[];
+  menus: Menu[];
+  reviews: StoreReview[];
+  waitingOpen: boolean;
+  /** 현재 대기 중인 팀 수 */
+  waitingTeams: number;
+  /** 오늘 이미 입장한 팀 수. 대기번호 계산에 쓴다. */
+  servedToday: number;
+  minutesPerTeam: number;
+  reservationOpen: boolean;
+  reservationTimes: string[];
+};
 
 export function waitMinutes(teams: number, store: Store) {
   return teams * store.minutesPerTeam;

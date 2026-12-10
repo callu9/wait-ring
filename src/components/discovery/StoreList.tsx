@@ -1,4 +1,4 @@
-import type { Store } from "@/data/stores";
+import type { Store } from "@/features/store/store";
 import StoreCard, { StoreRow } from "./StoreCard";
 
 export default function StoreList({ horizontal = false, ranked = false, stores }: { stores: Store[]; horizontal?: boolean; ranked?: boolean }) {

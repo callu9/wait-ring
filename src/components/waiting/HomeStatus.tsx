@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
-import { getStore, waitMinutes } from "@/features/store/store";
+import { waitMinutes } from "@/features/store/store";
+import { useStores } from "@/features/store/useStores";
 import { activeWait, unreadCount } from "@/features/user/state";
 import { useAppState } from "@/features/user/useAppState";
 
@@ -21,16 +22,16 @@ export function AlarmBell() {
   );
 }
 
-/** 진행 중인 웨이팅이 있으면 홈 맨 위에서 내 순서를 바로 보여 준다. */
+/** 진행 중인 웨이팅이 있으면 홈 맨 위에서 내 순서를 바로 보여 준다. 매장을 받지 못하면 그리지 않으며, 웨이팅 탭에서 다시 시도할 수 있다. */
 export function HomeTicket() {
   const wait = activeWait(useAppState());
-  const store = wait && getStore(wait.storeId);
+  const store = useStores(wait ? [wait.storeId] : []).stores.get(wait?.storeId ?? 0);
   if (!wait || !store) return null;
 
   const called = wait.status === "called";
 
   return (
-    <Link className="mx-5 mb-6 flex items-center gap-4 rounded-2xl bg-ink p-4 text-white" href="/my-wait">
+    <Link className="mx-5 mb-6 flex animate-fade items-center gap-4 rounded-2xl bg-ink p-4 text-white" href="/my-wait">
       <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-ink">
         <Icon className="size-6" name={called ? "check" : "ticket"} />
       </span>

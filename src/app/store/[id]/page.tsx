@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import StoreDetailView from "@/components/store/StoreDetailView";
-import { getStore } from "@/features/store/store";
+import { getStore } from "@/server/stores";
 
 export default async function StorePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

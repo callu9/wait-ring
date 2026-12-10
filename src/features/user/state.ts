@@ -1,5 +1,4 @@
-import type { Store } from "@/data/stores";
-import { getStore } from "@/features/store/store";
+import type { Store } from "@/features/store/store";
 
 // 앱 상태와 그 전이. 전부 순수 함수이며, 조건을 어기면 받은 상태를 그대로 돌려준다.
 
@@ -7,6 +6,8 @@ export type WaitStatus = "waiting" | "called" | "done" | "canceled";
 export type Wait = {
   id: string;
   storeId: number;
+  /** 등록할 때의 매장 이름. 알림 문구에 쓴다. 이 필드가 생기기 전에 저장된 기록에는 없다. */
+  storeName?: string;
   /** 대기번호 */
   number: number;
   /** 내 앞에 남은 팀 수 */
@@ -21,6 +22,8 @@ export type Wait = {
 export type Reservation = {
   id: string;
   storeId: number;
+  /** 예약할 때의 매장 이름. 알림 문구에 쓴다. 이 필드가 생기기 전에 저장된 기록에는 없다. */
+  storeName?: string;
   /** YYYY-MM-DD (기기 현지 시각) */
   date: string;
   /** HH:mm */
@@ -71,22 +74,24 @@ function shaped(fields: Record<string, FieldType>, extra: (item: Raw) => boolean
     extra(item as Raw);
 }
 
-const knownStore = (item: Raw) => getStore(item.storeId as number) !== null;
+// 매장 목록은 서버에만 있어서 여기서는 매장 id 의 모양만 본다. 없는 매장을 가리키는 진행 중 웨이팅·예약은 화면이 기록의 매장 이름으로 보여 주고 취소할 수 있게 하며, 지난 기록은 건너뛴다.
+const validStoreRef = (item: Raw) =>
+  Number.isInteger(item.storeId) && (item.storeId as number) > 0 && (item.storeName === undefined || typeof item.storeName === "string");
 const oneOf = (value: unknown, allowed: string[]) => allowed.includes(value as string);
 
 const validWait = shaped(
   { id: "string", storeId: "number", number: "number", ahead: "number", initialAhead: "number", adults: "number", children: "number", createdAt: "number" },
-  (item) => knownStore(item) && oneOf(item.status, ["waiting", "called", "done", "canceled"]),
+  (item) => validStoreRef(item) && oneOf(item.status, ["waiting", "called", "done", "canceled"]),
 );
 const validReservation = shaped(
   { id: "string", storeId: "number", date: "string", time: "string", people: "number", createdAt: "number" },
   (item) =>
-    knownStore(item) &&
+    validStoreRef(item) &&
     oneOf(item.status, ["booked", "canceled"]) &&
     /^\d{4}-\d{2}-\d{2}$/.test(item.date as string) &&
     /^\d{2}:\d{2}$/.test(item.time as string),
 );
-const validReview = shaped({ id: "string", storeId: "number", visitId: "string", rating: "number", content: "string", createdAt: "number" }, knownStore);
+const validReview = shaped({ id: "string", storeId: "number", visitId: "string", rating: "number", content: "string", createdAt: "number" }, validStoreRef);
 // 알림이 여는 주소는 "/my-wait/reserve" 같은 앱 안의 고정 경로다. 소문자·하이픈 구간만 허용해서 다른 사이트로 읽힐 문자를 모두 막는다.
 const validAlarm = shaped(
   { id: "string", title: "string", body: "string", href: "string", createdAt: "number", read: "boolean" },
@@ -95,7 +100,7 @@ const validAlarm = shaped(
 
 /**
  * localStorage 에서 읽은 값을 상태로 받아들이기 전에 모양을 확인한다.
- * 모양이 틀린 원소와 없어진 매장을 가리키는 원소는 버린다. 저장 형식을 바꾸면 저장 키의 버전을 올린다.
+ * 모양이 틀린 원소는 버린다. 저장 형식을 바꾸면 저장 키의 버전을 올린다(없던 필드를 선택 항목으로 더하는 것은 예외).
  * shortcut: 숫자의 범위(음수, 지나치게 큰 값)는 보지 않는다. 손으로 고친 저장값에서만 생기며, 서버 저장으로 옮길 때 서버 검증으로 바꾼다.
  */
 export function sanitize(value: unknown): AppState {
@@ -133,8 +138,8 @@ function sanitizeData(raw: Raw): UserData {
   };
 }
 
-function storeName(storeId: number) {
-  return getStore(storeId)?.name ?? "매장";
+function storeName(record: Wait | Reservation) {
+  return record.storeName ?? "매장";
 }
 
 function withAlarm(state: AppState, now: number, title: string, body: string, href: string): AppState {
@@ -224,7 +229,7 @@ export function waitBlockReason(state: AppState, store: Store) {
   if (!current) return null;
   return current.storeId === store.id
     ? "이미 이 매장에 웨이팅 중이에요."
-    : `${storeName(current.storeId)}에 웨이팅 중이에요. 웨이팅은 한 번에 한 곳만 걸 수 있어요.`;
+    : `${storeName(current)}에 웨이팅 중이에요. 웨이팅은 한 번에 한 곳만 걸 수 있어요.`;
 }
 
 export function joinWait(state: AppState, store: Store, adults: number, children: number, now: number): AppState {
@@ -236,6 +241,7 @@ export function joinWait(state: AppState, store: Store, adults: number, children
   const wait: Wait = {
     id: `w-${now}`,
     storeId: store.id,
+    storeName: store.name,
     number: store.servedToday + store.waitingTeams + 1,
     ahead: store.waitingTeams,
     initialAhead: store.waitingTeams,
@@ -266,7 +272,7 @@ export function advanceWait(state: AppState, waitId: string, now: number): AppSt
   const ahead = Math.max(0, wait.ahead - 1);
   const next = replaceWait(state, waitId, (item) => ({ ...item, ahead, status: ahead === 0 ? "called" : "waiting" }));
   return ahead === 0
-    ? withAlarm(next, now, "입장 차례예요", `${storeName(wait.storeId)}에서 호출했어요. 매장으로 와 주세요.`, "/my-wait")
+    ? withAlarm(next, now, "입장 차례예요", `${storeName(wait)}에서 호출했어요. 매장으로 와 주세요.`, "/my-wait")
     : next;
 }
 
@@ -283,7 +289,7 @@ export function cancelWait(state: AppState, waitId: string, now: number): AppSta
     replaceWait(state, waitId, (item) => ({ ...item, status: "canceled", endedAt: now })),
     now,
     "웨이팅을 취소했어요",
-    `${storeName(wait.storeId)} · 대기번호 ${wait.number}번`,
+    `${storeName(wait)} · 대기번호 ${wait.number}번`,
     "/etc/my-wait",
   );
 }
@@ -305,7 +311,7 @@ export function reserve(state: AppState, store: Store, date: string, time: strin
   const validPeople = Number.isInteger(people) && people >= 1 && people <= MAX_RESERVATION_PEOPLE;
   if (!state.user || !validPeople || reserveBlockReason(state, store, date, time, now)) return state;
 
-  const reservation: Reservation = { id: `r-${now}`, storeId: store.id, date, time, people, createdAt: now, status: "booked" };
+  const reservation: Reservation = { id: `r-${now}`, storeId: store.id, storeName: store.name, date, time, people, createdAt: now, status: "booked" };
   return withAlarm(
     { ...state, reservations: [reservation, ...state.reservations] },
     now,
@@ -339,7 +345,7 @@ export function cancelReservation(state: AppState, reservationId: string, now: n
     },
     now,
     "예약을 취소했어요",
-    `${storeName(reservation.storeId)} · ${shortDate(reservation.date)} ${reservation.time}`,
+    `${storeName(reservation)} · ${shortDate(reservation.date)} ${reservation.time}`,
     "/etc/my-wait/reserve",
   );
 }

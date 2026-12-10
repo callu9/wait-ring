@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@testing-library/react";
-import { stores } from "@/data/stores";
+import { stores } from "@/server/stores";
 import { activeWait, login, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
 import StoreDetailView from "./StoreDetailView";

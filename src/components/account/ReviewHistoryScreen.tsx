@@ -7,7 +7,8 @@ import { buttonBase, buttonVariants } from "@/components/ui/AppButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Stars } from "@/components/store/StoreDetailView";
-import { getStore } from "@/features/store/store";
+import { StoresNotice } from "@/components/store/StoresNotice";
+import { useStores } from "@/features/store/useStores";
 import { dateTimeLabel } from "@/features/user/format";
 import { deleteReview } from "@/features/user/state";
 import { update, useAppState } from "@/features/user/useAppState";
@@ -15,6 +16,7 @@ import { LoginRequired } from "./LoginRequired";
 
 export function ReviewHistoryScreen() {
   const { reviews } = useAppState();
+  const { retry, status, stores } = useStores(reviews.map((review) => review.storeId));
   const [targetId, setTargetId] = useState<string | null>(null);
 
   return (
@@ -32,13 +34,15 @@ export function ReviewHistoryScreen() {
             icon="star"
             title="아직 쓴 리뷰가 없어요"
           />
+        ) : status !== "ready" ? (
+          <StoresNotice retry={retry} status={status} />
         ) : (
-          <ul className="divide-y divide-line px-5">
+          <ul className="animate-fade divide-y divide-line px-5">
             {reviews.map((review) => (
               <li className="py-4" key={review.id}>
                 <div className="flex items-center justify-between gap-3">
                   <Link className="min-w-0 truncate font-bold text-ink underline-offset-4 hover:underline" href={`/store/${review.storeId}`}>
-                    {getStore(review.storeId)?.name ?? "매장"}
+                    {stores.get(review.storeId)?.name ?? "매장"}
                   </Link>
                   <button className="min-h-11 shrink-0 px-1 text-sm text-muted underline" onClick={() => setTargetId(review.id)} type="button">
                     삭제

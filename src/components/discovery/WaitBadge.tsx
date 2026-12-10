@@ -1,5 +1,4 @@
-import type { Store } from "@/data/stores";
-import { waitStatus } from "@/features/store/store";
+import { waitStatus, type Store } from "@/features/store/store";
 
 const tones = {
   open: "text-brand-ink",

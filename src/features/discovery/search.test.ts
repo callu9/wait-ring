@@ -1,4 +1,4 @@
-import { stores } from "@/data/stores";
+import { stores } from "@/server/stores";
 import { storeRating, waitStatus } from "@/features/store/store";
 import { decodeKeyword, filterStores, isSearchable, sortStores } from "./search";
 

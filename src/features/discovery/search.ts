@@ -1,5 +1,4 @@
-import type { Store } from "@/data/stores";
-import { waitMinutes } from "@/features/store/store";
+import { waitMinutes, type Store } from "@/features/store/store";
 
 export type AvailabilityFilter = "all" | "waiting" | "reservation";
 export type StoreSort = "recommended" | "rating" | "liked" | "wait";

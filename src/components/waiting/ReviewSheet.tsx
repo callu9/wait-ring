@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Store } from "@/data/stores";
+import type { Store } from "@/features/store/store";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { Icon } from "@/components/ui/Icon";

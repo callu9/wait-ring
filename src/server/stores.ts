@@ -1,35 +1,7 @@
 // 가상의 매장 목업. 백엔드가 없어서 이 파일이 매장 데이터의 단일 원천이다.
-
-export type Menu = { name: string; price: number; detail: string; signature?: boolean };
-export type StoreReview = { nickname: string; rating: number; content: string; date: string };
-
-export type Store = {
-  id: number;
-  name: string;
-  category: string;
-  areaDong: string;
-  address: string;
-  lat: number;
-  lng: number;
-  rating: number;
-  reviewCount: number;
-  liked: number;
-  keywords: string[];
-  openTime: string;
-  closeTime: string;
-  closeDay: string;
-  images: string[];
-  menus: Menu[];
-  reviews: StoreReview[];
-  waitingOpen: boolean;
-  /** 현재 대기 중인 팀 수 */
-  waitingTeams: number;
-  /** 오늘 이미 입장한 팀 수. 대기번호 계산에 쓴다. */
-  servedToday: number;
-  minutesPerTeam: number;
-  reservationOpen: boolean;
-  reservationTimes: string[];
-};
+// 서버에서만 읽는다. 브라우저는 서버 컴포넌트가 넘겨준 값이나 /api/stores 응답으로 받는다.
+import "server-only";
+import type { Store } from "@/features/store/store";
 
 const photo = (id: string) => `https://images.unsplash.com/photo-${id}`;
 
@@ -306,3 +278,12 @@ export const stores: Store[] = [
     reservationTimes: [],
   },
 ];
+
+export function getStore(id: number): Store | null {
+  return stores.find((store) => store.id === id) ?? null;
+}
+
+/** 목록 순서대로, 있는 매장만 돌려준다. */
+export function getStores(ids: number[]): Store[] {
+  return stores.filter((store) => ids.includes(store.id));
+}

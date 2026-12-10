@@ -1,4 +1,4 @@
-import { stores } from "@/data/stores";
+import { stores } from "@/server/stores";
 import {
   activeWait,
   addRecentSearch,
@@ -51,7 +51,7 @@ describe("웨이팅", () => {
 
     expect(waitBlockReason(user, dimsum)).toMatch("마감");
     expect(waitBlockReason(waiting, brunch)).toMatch("이미 이 매장");
-    expect(waitBlockReason(waiting, hansang)).toMatch("한 번에 한 곳");
+    expect(waitBlockReason(waiting, hansang)).toBe(`${brunch.name}에 웨이팅 중이에요. 웨이팅은 한 번에 한 곳만 걸 수 있어요.`);
     expect(joinWait(waiting, hansang, 2, 0, NOW + 1)).toBe(waiting);
   });
 
@@ -159,7 +159,7 @@ test("저장된 값이 깨져 있으면 빈 상태로 되돌린다", () => {
   expect(sanitize({ user: { nickname: 3 }, waits: "x", likedIds: [1] })).toEqual({ ...emptyState, likedIds: [1] });
 });
 
-test("저장된 목록에서 모양이 틀린 원소와 없는 매장의 기록만 버린다", () => {
+test("저장된 목록에서 모양이 틀린 원소만 버린다", () => {
   // 앱이 실제로 쓰는 모양을 모두 담는다: 끝난 웨이팅(endedAt), 리뷰, 취소한 예약, 진행 중 웨이팅, 확정 예약.
   const visited = enterWait(joinWait(login(emptyState, "테스터"), hansang, 2, 1, NOW), `w-${NOW}`, NOW + 1);
   const reviewed = addReview(visited, `w-${NOW}`, 5, "반찬이 정갈하고 솥밥이 맛있었어요.", NOW + 2);
@@ -173,7 +173,7 @@ test("저장된 목록에서 모양이 틀린 원소와 없는 매장의 기록�
   const broken = {
     ...saved,
     likedIds: [8, "8", null],
-    waits: [null, {}, { ...wait, status: "unknown" }, { ...wait, storeId: 999 }, ...saved.waits],
+    waits: [null, {}, { ...wait, status: "unknown" }, { ...wait, storeId: "8" }, { ...wait, storeId: 0 }, { ...wait, storeName: 8 }, ...saved.waits],
     reservations: [{ ...reservation, date: "내일" }, { ...reservation, time: 19 }, ...saved.reservations],
     reviews: [{ id: "v-1" }, ...saved.reviews],
     alarms: ["알림", { ...saved.alarms[0], href: "//example.com" }, { ...saved.alarms[0], href: "/\t/example.com" }, ...saved.alarms],
@@ -182,6 +182,19 @@ test("저장된 목록에서 모양이 틀린 원소와 없는 매장의 기록�
 
   // 저장소를 거친 값처럼 JSON 으로 한 번 돌린다.
   expect(sanitize(JSON.parse(JSON.stringify(broken)))).toEqual({ ...saved, likedIds: [8], recentSearches: ["라멘"] });
+});
+
+test("매장 이름이 없던 예전 기록도 읽고, 알림에는 '매장'으로 쓴다", () => {
+  const waiting = joinWait(user, brunch, 2, 0, NOW);
+  expect(waiting.waits[0].storeName).toBe(brunch.name);
+
+  // JSON 으로 저장되면 undefined 필드는 빠진다.
+  const old = { ...waiting.waits[0], storeName: undefined };
+  const loaded = sanitize(JSON.parse(JSON.stringify({ ...waiting, waits: [old] })));
+
+  expect(loaded.waits).toEqual([old]);
+  expect(waitBlockReason(loaded, hansang)).toMatch(/^매장에 웨이팅 중이에요/);
+  expect(cancelWait(loaded, old.id, NOW + 1).alarms[0].body).toBe(`매장 · 대기번호 ${old.number}번`);
 });
 
 test("로그아웃하면 기록을 닉네임에 묶어 보관하고, 같은 닉네임으로 돌아오면 되돌린다", () => {

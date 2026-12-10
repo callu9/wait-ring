@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@testing-library/react";
-import { stores } from "@/data/stores";
+import { stores } from "@/server/stores";
 import { login } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
 import { ReserveSheet } from "./ReserveSheet";

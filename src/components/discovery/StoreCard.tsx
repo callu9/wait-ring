@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Store } from "@/data/stores";
+import type { Store } from "@/features/store/store";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { LikeButton } from "./LikeButton";

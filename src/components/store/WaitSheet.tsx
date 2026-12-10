@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Store } from "@/data/stores";
 import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { Stepper } from "@/components/ui/Stepper";
-import { waitMinutes } from "@/features/store/store";
+import { waitMinutes, type Store } from "@/features/store/store";
 import { MAX_PARTY, joinWait, waitBlockReason } from "@/features/user/state";
 import { update, useAppState } from "@/features/user/useAppState";
 

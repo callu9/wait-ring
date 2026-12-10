@@ -1,8 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@testing-library/react";
-import { stores } from "@/data/stores";
+import { stores } from "@/server/stores";
 import { dateKey, joinWait, login, reserve, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
+import { serveStoresApi } from "@/test-utils/storesApi";
 import { HistoryScreen } from "./HistoryScreen";
 import { MyWaitScreen } from "./MyWaitScreen";
 
@@ -16,6 +17,7 @@ beforeEach(() => {
   window.localStorage.clear();
   reload();
   mockPush.mockClear();
+  serveStoresApi();
 });
 
 test("asks a logged-out visitor to log in", () => {
@@ -29,6 +31,8 @@ test("walks a ticket from waiting to called to entered, then takes a review", as
   update((state) => joinWait(login(state, "테스터"), brunch, 2, 0, Date.now()));
   const { unmount } = render(<MyWaitScreen />);
 
+  // 매장 정보를 /api/stores 에서 받은 뒤에 번호표가 나온다.
+  expect(await screen.findByRole("link", { name: brunch.name })).toHaveAttribute("href", "/store/8");
   expect(screen.getByRole("status")).toHaveTextContent("내 앞 2팀, 약 10분 남았어요.");
   await user.click(screen.getByRole("button", { name: "앞 팀 입장시키기" }));
   expect(screen.getByRole("status")).toHaveTextContent("내 앞 1팀, 약 5분 남았어요.");
@@ -42,7 +46,7 @@ test("walks a ticket from waiting to called to entered, then takes a review", as
   unmount();
 
   render(<HistoryScreen />);
-  expect(screen.getByText("방문 완료")).toBeInTheDocument();
+  expect(await screen.findByText("방문 완료")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "리뷰 쓰기" }));
   const dialog = within(screen.getByRole("dialog", { name: "리뷰 쓰기" }));
   await user.click(dialog.getByRole("button", { name: "리뷰 등록" }));
@@ -61,7 +65,7 @@ test("cancels a wait only after confirmation", async () => {
   update((state) => joinWait(login(state, "테스터"), brunch, 2, 0, Date.now()));
   render(<MyWaitScreen />);
 
-  await user.click(screen.getByRole("button", { name: "웨이팅 취소" }));
+  await user.click(await screen.findByRole("button", { name: "웨이팅 취소" }));
   const dialog = within(screen.getByRole("dialog", { name: "웨이팅을 취소할까요?" }));
   await user.click(dialog.getByRole("button", { name: "계속 기다리기" }));
   expect(stored().waits[0].status).toBe("waiting");
@@ -78,7 +82,7 @@ test("takes a reservation whose time passed off the list instead of cancelling i
   update((state) => reserve(login(state, "테스터"), stores[3], dateKey(new Date(at(18, 50))), "19:00", 2, at(18, 50)));
   render(<MyWaitScreen initialTab="reserve" />);
 
-  await userEvent.click(screen.getByRole("button", { name: "예약 취소" }));
+  await userEvent.click(await screen.findByRole("button", { name: "예약 취소" }));
   clock.mockReturnValue(at(19, 5));
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "예약 취소" }));
 
@@ -86,4 +90,34 @@ test("takes a reservation whose time passed off the list instead of cancelling i
   expect(screen.getByText("다가오는 예약이 없어요")).toBeInTheDocument();
   expect(stored().reservations).toMatchObject([{ time: "19:00", status: "booked" }]);
   clock.mockRestore();
+});
+
+test("lets a visitor cancel a wait whose store is no longer listed", async () => {
+  const user = userEvent.setup();
+  const gone = { ...brunch, id: 999, name: "없어진 가게" };
+  update((state) => joinWait(login(state, "테스터"), gone, 2, 0, Date.now()));
+  render(<MyWaitScreen />);
+
+  expect(await screen.findByRole("heading", { name: "없어진 가게 정보를 찾을 수 없어요" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "웨이팅 취소" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "웨이팅 취소" }));
+
+  expect(stored().waits[0].status).toBe("canceled");
+  expect(screen.getByText("진행 중인 웨이팅이 없어요")).toBeInTheDocument();
+});
+
+test("keeps an upcoming reservation whose store is no longer listed visible and cancellable", async () => {
+  const user = userEvent.setup();
+  const gone = { ...stores[3], id: 998, name: "문 닫은 식당" };
+  const now = Date.now();
+  update((state) => reserve(login(state, "테스터"), gone, dateKey(new Date(now + 24 * 60 * 60 * 1000)), "19:00", 2, now));
+  render(<MyWaitScreen initialTab="reserve" />);
+
+  expect(await screen.findByText("문 닫은 식당")).toBeInTheDocument();
+  expect(screen.getByText("매장 정보를 찾을 수 없어요")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "예약 취소" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "예약 취소" }));
+
+  expect(stored().reservations[0].status).toBe("canceled");
+  expect(screen.getByText("다가오는 예약이 없어요")).toBeInTheDocument();
 });

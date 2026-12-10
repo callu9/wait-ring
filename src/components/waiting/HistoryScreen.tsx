@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Store } from "@/data/stores";
 import { LoginRequired } from "@/components/account/LoginRequired";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { getStore } from "@/features/store/store";
+import { StoresNotice } from "@/components/store/StoresNotice";
+import type { Store } from "@/features/store/store";
 import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
 import { pastReservations } from "@/features/user/state";
+import { useStores } from "@/features/store/useStores";
 import { useAppState, useNow } from "@/features/user/useAppState";
 import { ReviewSheet } from "./ReviewSheet";
 
@@ -27,7 +28,7 @@ function HistoryList({ emptyTitle, items, onReview }: { items: HistoryItem[]; em
   }
 
   return (
-    <ul className="divide-y divide-line">
+    <ul className="animate-fade divide-y divide-line">
       {items.map((item) => {
         const reviewed = reviews.some((review) => review.visitId === item.id);
         return (
@@ -68,14 +69,18 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [reviewTarget, setReviewTarget] = useState<HistoryItem | null>(null);
 
-  const waits: HistoryItem[] = state.waits.flatMap((wait) => {
-    const store = getStore(wait.storeId);
-    if (!store || (wait.status !== "done" && wait.status !== "canceled")) return [];
+  const pastWaits = state.waits.filter((wait) => wait.status === "done" || wait.status === "canceled");
+  const pastReserves = pastReservations(state, now);
+  const { retry, status, stores } = useStores([...pastWaits, ...pastReserves].map((item) => item.storeId));
+
+  const waits: HistoryItem[] = pastWaits.flatMap((wait) => {
+    const store = stores.get(wait.storeId);
+    if (!store) return [];
     const detail = `${dateTimeLabel(wait.endedAt ?? wait.createdAt)} · ${partyLabel(wait.adults, wait.children)}`;
     return [{ id: wait.id, store, detail, visited: wait.status === "done" }];
   });
-  const reservations: HistoryItem[] = pastReservations(state, now).flatMap((reservation) => {
-    const store = getStore(reservation.storeId);
+  const reservations: HistoryItem[] = pastReserves.flatMap((reservation) => {
+    const store = stores.get(reservation.storeId);
     if (!store) return [];
     const detail = `${dateLabel(reservation.date, now)} ${reservation.time} · ${reservation.people}명`;
     return [{ id: reservation.id, store, detail, visited: reservation.status === "booked" }];
@@ -98,10 +103,18 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
           />
         </div>
         <div aria-labelledby={`${PANEL_ID}-tab-wait`} className="px-5" hidden={tab !== "wait"} id={`${PANEL_ID}-wait`} role="tabpanel">
-          <HistoryList emptyTitle="지난 웨이팅이 없어요" items={waits} onReview={setReviewTarget} />
+          {status === "ready" ? (
+            <HistoryList emptyTitle="지난 웨이팅이 없어요" items={waits} onReview={setReviewTarget} />
+          ) : (
+            <StoresNotice retry={retry} status={status} />
+          )}
         </div>
         <div aria-labelledby={`${PANEL_ID}-tab-reserve`} className="px-5" hidden={tab !== "reserve"} id={`${PANEL_ID}-reserve`} role="tabpanel">
-          <HistoryList emptyTitle="지난 예약이 없어요" items={reservations} onReview={setReviewTarget} />
+          {status === "ready" ? (
+            <HistoryList emptyTitle="지난 예약이 없어요" items={reservations} onReview={setReviewTarget} />
+          ) : (
+            <StoresNotice retry={retry} status={status} />
+          )}
         </div>
         {reviewTarget && <ReviewSheet key={reviewTarget.id} onClose={() => setReviewTarget(null)} store={reviewTarget.store} visitId={reviewTarget.id} />}
       </LoginRequired>

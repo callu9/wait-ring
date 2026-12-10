@@ -12,7 +12,9 @@ import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { Ring } from "@/components/ui/Ring";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { getStore, waitMinutes } from "@/features/store/store";
+import { StoresNotice } from "@/components/store/StoresNotice";
+import { waitMinutes } from "@/features/store/store";
+import { useStores } from "@/features/store/useStores";
 import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
 import {
   activeWait,
@@ -47,14 +49,47 @@ function HistoryLink({ href, label }: { href: string; label: string }) {
 function WaitPanel() {
   const router = useRouter();
   const wait = activeWait(useAppState());
-  const store = wait && getStore(wait.storeId);
+  const { retry, status, stores } = useStores(wait ? [wait.storeId] : []);
+  const store = wait && stores.get(wait.storeId);
   const [confirming, setConfirming] = useState(false);
 
-  if (!wait || !store) {
+  if (status !== "ready") return <StoresNotice retry={retry} status={status} />;
+  if (!wait) {
     return (
       <>
         <EmptyState action={findStoresLink} description="매장에서 웨이팅을 등록하면 여기에서 내 순서를 볼 수 있어요." title="진행 중인 웨이팅이 없어요" />
         <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
+      </>
+    );
+  }
+
+  const cancelDialog = (
+    <ConfirmDialog
+      cancelLabel="계속 기다리기"
+      confirmLabel="웨이팅 취소"
+      description="취소하면 대기번호가 사라지고, 다시 등록하면 맨 뒤에서 기다려야 해요."
+      onClose={() => setConfirming(false)}
+      onConfirm={() => update((state) => cancelWait(state, wait.id, Date.now()))}
+      open={confirming}
+      title="웨이팅을 취소할까요?"
+    />
+  );
+
+  // 매장이 목록에서 빠졌어도 웨이팅은 한 곳에만 걸 수 있으므로, 취소할 길은 남겨 둔다.
+  if (!store) {
+    return (
+      <>
+        <EmptyState
+          action={
+            <AppButton onClick={() => setConfirming(true)} variant="secondary">
+              웨이팅 취소
+            </AppButton>
+          }
+          description="매장 정보가 없어 순서를 보여 줄 수 없어요. 취소하면 다른 매장에 웨이팅할 수 있어요."
+          title={`${wait.storeName ?? "매장"} 정보를 찾을 수 없어요`}
+        />
+        <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
+        {cancelDialog}
       </>
     );
   }
@@ -66,7 +101,7 @@ function WaitPanel() {
 
   return (
     <>
-      <article className="rounded-3xl bg-ink p-6 text-white">
+      <article className="animate-fade rounded-3xl bg-ink p-6 text-white">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-bold text-brand">{called ? "입장 차례" : "웨이팅 중"}</p>
@@ -146,16 +181,7 @@ function WaitPanel() {
       )}
 
       <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
-
-      <ConfirmDialog
-        cancelLabel="계속 기다리기"
-        confirmLabel="웨이팅 취소"
-        description="취소하면 대기번호가 사라지고, 다시 등록하면 맨 뒤에서 기다려야 해요."
-        onClose={() => setConfirming(false)}
-        onConfirm={() => update((state) => cancelWait(state, wait.id, Date.now()))}
-        open={confirming}
-        title="웨이팅을 취소할까요?"
-      />
+      {cancelDialog}
     </>
   );
 }
@@ -164,6 +190,7 @@ function ReservePanel() {
   // 목록의 기준 시각. 화면을 열어 둔 사이 방문 시각이 지난 예약은 취소할 수 없으므로, 취소를 누른 시각으로 새로 잡아 목록에서 내린다.
   const [now, setNow] = useState(() => Date.now());
   const reservations = upcomingReservations(useAppState(), now);
+  const { retry, status, stores } = useStores(reservations.map((reservation) => reservation.storeId));
   const [target, setTarget] = useState<Reservation | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -182,22 +209,31 @@ function ReservePanel() {
       </p>
       {reservations.length === 0 ? (
         <EmptyState action={findStoresLink} description="예약을 받는 매장에서 날짜와 시간을 골라 예약해 보세요." icon="calendar" title="다가오는 예약이 없어요" />
+      ) : status !== "ready" ? (
+        <StoresNotice retry={retry} status={status} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="animate-fade space-y-3">
           {reservations.map((reservation) => {
-            const store = getStore(reservation.storeId);
-            if (!store) return null;
+            const store = stores.get(reservation.storeId);
             return (
               <li className="rounded-2xl border border-line p-4" key={reservation.id}>
-                <Link className="flex items-center gap-3.5 rounded-xl" href={`/store/${store.id}`}>
-                  <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-fill">
-                    <Photo alt="" className="object-cover" fill sizes="56px" src={store.images[0]} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold text-ink">{store.name}</span>
-                    <span className="mt-0.5 block text-sm text-muted">{store.address}</span>
-                  </span>
-                </Link>
+                {store ? (
+                  <Link className="flex items-center gap-3.5 rounded-xl" href={`/store/${store.id}`}>
+                    <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-fill">
+                      <Photo alt="" className="object-cover" fill sizes="56px" src={store.images[0]} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold text-ink">{store.name}</span>
+                      <span className="mt-0.5 block text-sm text-muted">{store.address}</span>
+                    </span>
+                  </Link>
+                ) : (
+                  // 매장이 목록에서 빠져도 예약은 보이고 취소할 수 있어야 한다.
+                  <p className="min-w-0">
+                    <span className="block truncate font-bold text-ink">{reservation.storeName ?? "매장"}</span>
+                    <span className="mt-0.5 block text-sm text-muted">매장 정보를 찾을 수 없어요</span>
+                  </p>
+                )}
                 <p className="mt-4 text-lg font-extrabold tabular-nums text-ink">
                   {dateLabel(reservation.date, now)} {reservation.time}
                   <span className="ml-2 text-sm font-bold text-muted">{reservation.people}명</span>

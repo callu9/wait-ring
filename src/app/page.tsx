@@ -5,7 +5,7 @@ import { Icon, Logo } from "@/components/ui/Icon";
 import { KeywordLink } from "@/components/ui/KeywordLink";
 import { AlarmBell, HomeTicket } from "@/components/waiting/HomeStatus";
 import { sortStores } from "@/features/discovery/search";
-import { stores } from "@/features/store/store";
+import { stores } from "@/server/stores";
 
 const categories = [...new Set(stores.map((store) => store.category))];
 const shortWaitStores = sortStores(stores.filter((store) => store.waitingOpen), "wait");

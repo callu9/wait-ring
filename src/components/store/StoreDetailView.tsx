@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Store } from "@/data/stores";
 import { loginHref } from "@/components/account/LoginRequired";
 import { LikeButton } from "@/components/discovery/LikeButton";
 import { BackButton } from "@/components/layout/PageHeader";
 import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
-import { storeRating, waitMinutes } from "@/features/store/store";
+import { storeRating, waitMinutes, type Store } from "@/features/store/store";
 import { activeWait } from "@/features/user/state";
 import { useAppState } from "@/features/user/useAppState";
 import KakaoMap from "./KakaoMap";

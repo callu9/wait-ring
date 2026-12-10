@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { filterStores, popularKeywords, sortStores, type AvailabilityFilter, type StoreSort } from "@/features/discovery/search";
-import { stores } from "@/features/store/store";
+import type { Store } from "@/features/store/store";
 import { addRecentSearch } from "@/features/user/state";
 import { update } from "@/features/user/useAppState";
 import SearchForm from "./SearchForm";
@@ -19,11 +19,11 @@ const filters: { label: string; value: AvailabilityFilter }[] = [
   { label: "예약 가능", value: "reservation" },
 ];
 
-/** keyword 는 이미 디코딩된 검색어다. */
-export default function SearchResults({ keyword }: { keyword: string }) {
+/** keyword 는 이미 디코딩된 검색어이고, stores 는 서버가 그 검색어로 찾은 매장이다. 필터와 정렬만 여기서 한다. */
+export default function SearchResults({ keyword, stores }: { keyword: string; stores: Store[] }) {
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const [sort, setSort] = useState<StoreSort>("recommended");
-  const results = useMemo(() => sortStores(filterStores(stores, keyword, availability), sort), [availability, keyword, sort]);
+  const results = useMemo(() => sortStores(filterStores(stores, keyword, availability), sort), [availability, keyword, sort, stores]);
 
   useEffect(() => {
     update((state) => addRecentSearch(state, keyword));

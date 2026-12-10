@@ -1,6 +1,5 @@
+import { MAX_STORE_IDS, type ApiError, type StoresResponse } from "@/features/store/api";
 import { getStores } from "@/server/stores";
-
-const MAX_IDS = 50;
 
 /**
  * GET /api/stores?ids=1,4,8 → 있는 매장만 목록 순서대로 돌려준다.
@@ -12,9 +11,9 @@ export function GET(request: Request) {
   const parts = (values[0] ?? "").split(",");
 
   // ids 는 한 번만, "01"·"1e0" 처럼 같은 수를 가리키는 다른 표기와 빈 값 없이 받는다.
-  if (values.length !== 1 || parts.length > MAX_IDS || !parts.every((part) => /^[1-9]\d{0,8}$/.test(part))) {
-    return Response.json({ error: `ids 는 쉼표로 구분한 매장 번호 1~${MAX_IDS}개여야 해요.` }, { status: 400 });
+  if (values.length !== 1 || parts.length > MAX_STORE_IDS || !parts.every((part) => /^[1-9]\d{0,8}$/.test(part))) {
+    return Response.json({ error: `ids 는 쉼표로 구분한 매장 번호 1~${MAX_STORE_IDS}개여야 해요.` } satisfies ApiError, { status: 400 });
   }
 
-  return Response.json(getStores(parts.map(Number)));
+  return Response.json(getStores(parts.map(Number)) satisfies StoresResponse);
 }

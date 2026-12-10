@@ -1,27 +1,91 @@
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { StoreDetail } from "@/features/store/store";
-import { AppButton } from "@/components/ui/AppButton";
-import { AppDialog } from "@/components/ui/AppDialog";
-import { PageHeader } from "@/components/layout/PageHeader";
+import type { Store } from "@/data/stores";
+import { loginHref } from "@/components/account/LoginRequired";
+import { LikeButton } from "@/components/discovery/LikeButton";
+import { BackButton } from "@/components/layout/PageHeader";
+import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton";
+import { Icon } from "@/components/ui/Icon";
+import { Photo } from "@/components/ui/Photo";
+import { storeRating, waitMinutes } from "@/features/store/store";
+import { activeWait } from "@/features/user/state";
+import { useAppState } from "@/features/user/useAppState";
 import KakaoMap from "./KakaoMap";
+import { ReserveSheet } from "./ReserveSheet";
+import { WaitSheet } from "./WaitSheet";
 
-type ModalType = "photo" | "wait" | "reserve" | null;
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  const [index, setIndex] = useState(0);
 
-export default function StoreDetailView({ store }: { store: StoreDetail }) {
-  const [modal, setModal] = useState<ModalType>(null);
-  const [selectedImage, setSelectedImage] = useState(store.images[0]);
-  const [adultCount, setAdultCount] = useState(0);
-  const [childCount, setChildCount] = useState(0);
-  const [reservationTime, setReservationTime] = useState<string | null>(null);
+  return (
+    <div className="relative">
+      <div
+        aria-label={`${name} 사진`}
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
+        onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+        role="group"
+        tabIndex={0}
+      >
+        {images.map((image, imageIndex) => (
+          <div className="relative aspect-[4/3] w-full shrink-0 snap-center bg-fill" key={image}>
+            <Photo
+              alt={`${name} 사진 ${imageIndex + 1}`}
+              className="object-cover"
+              fill
+              priority={imageIndex === 0}
+              sizes="(max-width: 480px) 100vw, 480px"
+              src={image}
+            />
+          </div>
+        ))}
+      </div>
+      <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold tabular-nums text-white">
+        {index + 1} / {images.length}
+      </span>
+    </div>
+  );
+}
+
+export function Stars({ value }: { value: number }) {
+  return (
+    <span aria-label={`별점 ${value}점`} className="inline-flex" role="img">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Icon className={`size-4 ${star <= value ? "text-brand" : "text-muted"}`} filled={star <= value} key={star} name="star" />
+      ))}
+    </span>
+  );
+}
+
+function unavailableReason(store: Store) {
+  if (!store.waitingOpen && !store.reservationOpen) return "오늘은 웨이팅과 예약 접수가 모두 마감됐어요.";
+  if (!store.waitingOpen) return "이 매장은 예약으로만 방문할 수 있어요.";
+  if (!store.reservationOpen) return "이 매장은 예약을 받지 않아요.";
+  return null;
+}
+
+export default function StoreDetailView({ store }: { store: Store }) {
+  const router = useRouter();
+  const state = useAppState();
+  const [sheet, setSheet] = useState<"wait" | "reserve" | null>(null);
   const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "failure">("idle");
+
+  const myReviews = state.reviews.filter((review) => review.storeId === store.id);
+  const { count, rating } = storeRating(store, myReviews.map((review) => review.rating));
+  const waitingHere = activeWait(state)?.storeId === store.id;
+  const likedCount = store.liked + (state.likedIds.includes(store.id) ? 1 : 0);
+  const reason = unavailableReason(store);
+
+  function openSheet(kind: "wait" | "reserve") {
+    if (state.user) setSheet(kind);
+    else router.push(loginHref(`/store/${store.id}`));
+  }
 
   async function copyAddress() {
     try {
-      if (!navigator.clipboard) throw new Error("clipboard unavailable");
-      await navigator.clipboard.writeText(store.areaDetail);
+      await navigator.clipboard.writeText(store.address);
       setCopyStatus("success");
     } catch {
       setCopyStatus("failure");
@@ -29,89 +93,173 @@ export default function StoreDetailView({ store }: { store: StoreDetail }) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 pb-28 pt-6">
-      <PageHeader backHref="/" title="매장 상세" />
-      <header className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-extrabold text-[var(--text-strong)]">{store.name}</h2>
-            <button className="mt-2 min-h-11 text-left text-sm text-[var(--text-muted)] underline" onClick={copyAddress} type="button">
-              {store.areaDetail} ({store.areaDong})
-            </button>
-            {copyStatus !== "idle" && <p aria-live="polite" className="mt-1 text-sm font-bold text-[var(--primary)]" role="status">{copyStatus === "success" ? "주소를 복사했습니다." : "주소를 복사하지 못했습니다. 직접 선택해 복사해주세요."}</p>}
-          </div>
-          <span className="shrink-0 text-sm font-bold text-[var(--primary)]">♥ {store.liked}</span>
-        </div>
-        <p className="mt-3 text-sm font-bold text-[var(--text-default)]">★ {store.review} ({store.reviewNum}개 리뷰)</p>
+    <main className="pb-36">
+      <div className="relative">
+        <Gallery images={store.images} name={store.name} />
+        <BackButton className="absolute left-3 top-3 bg-white/90 shadow-sm backdrop-blur hover:bg-white" fallbackHref="/" />
+      </div>
+
+      <header className="px-5 pt-5">
+        <p className="text-sm font-bold text-muted">
+          {store.category} · {store.areaDong}
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink">{store.name}</h1>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          <span className="inline-flex items-center gap-1 font-bold text-ink">
+            <Icon className="size-4 text-brand" filled name="star" />
+            <span className="sr-only">평점</span>
+            {rating.toFixed(1)}
+          </span>
+          <a className="underline" href="#reviews">
+            리뷰 {count.toLocaleString()}개
+          </a>
+          <span>찜 {likedCount.toLocaleString()}</span>
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {store.keywords.map((keyword) => (
+            <li className="rounded-full bg-fill px-2.5 py-1 text-xs font-bold text-body" key={keyword}>
+              #{keyword}
+            </li>
+          ))}
+        </ul>
       </header>
 
-      <section className="mt-8">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">매장 정보</h2>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 text-sm">
-          <dt className="text-[var(--text-muted)]">운영시간</dt>
-          <dd>{store.openTime} ~ {store.closeTime}</dd>
-          <dt className="text-[var(--text-muted)]">휴무일</dt>
-          <dd>{store.closeDay}</dd>
-        </dl>
-        <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-          {store.images.map((image) => (
-            <button className="relative h-36 w-36 shrink-0 overflow-hidden rounded-2xl" key={image} onClick={() => {
-              setSelectedImage(image);
-              setModal("photo");
-            }} type="button">
-              <Image alt={`${store.name} 매장 사진`} className="object-cover" fill sizes="144px" src={image} unoptimized />
-            </button>
-          ))}
-        </div>
+      <section aria-label="현재 웨이팅" className="mx-5 mt-5 flex items-center gap-4 rounded-2xl bg-fill p-4">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-full ${store.waitingOpen ? "bg-brand text-ink" : "bg-line text-muted"}`}>
+          <Icon className="size-6" name="users" />
+        </span>
+        {store.waitingOpen ? (
+          <div>
+            <p className="text-lg font-bold text-ink">
+              {store.waitingTeams === 0 ? "지금 바로 입장할 수 있어요" : `현재 ${store.waitingTeams}팀 대기 중`}
+            </p>
+            <p className="text-sm text-muted">
+              {store.waitingTeams === 0 ? "기다리는 팀이 없어요." : `예상 대기 약 ${waitMinutes(store.waitingTeams, store)}분`}
+            </p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-lg font-bold text-ink">웨이팅을 받지 않아요</p>
+            <p className="text-sm text-muted">{store.reservationOpen ? "예약으로 방문해 주세요." : "오늘 접수가 마감됐어요."}</p>
+          </div>
+        )}
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">위치</h2>
-        <div className="mt-3"><KakaoMap /></div>
-      </section>
-
-      <section className="mt-8">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">대표 메뉴</h2>
-        <div className="mt-3 space-y-4">
+      <section className="mt-9 px-5">
+        <h2 className="text-xl font-extrabold tracking-tight text-ink">메뉴</h2>
+        <ul className="mt-2 divide-y divide-line">
           {store.menus.map((menu) => (
-            <article className="flex gap-3" key={menu.id}>
-              <Image alt={menu.name} className="h-24 w-24 rounded-xl object-cover" height={96} src={menu.imageUrl} unoptimized width={96} />
-              <div><h3 className="font-semibold">{menu.name}</h3><p className="mt-1 text-sm">{menu.price.toLocaleString()}원</p><p className="mt-2 text-sm text-stone-600">{menu.detail}</p></div>
-            </article>
+            <li className="flex items-start justify-between gap-4 py-3.5" key={menu.name}>
+              <div className="min-w-0">
+                <h3 className="font-bold text-ink">
+                  {menu.name}
+                  {menu.signature && <span className="ml-1.5 rounded bg-brand-soft px-1.5 py-0.5 align-middle text-xs font-bold text-ink">대표</span>}
+                </h3>
+                <p className="mt-1 text-sm leading-6 text-muted">{menu.detail}</p>
+              </div>
+              <p className="shrink-0 font-bold tabular-nums text-ink">{menu.price.toLocaleString()}원</p>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">리뷰</h2>
-        <div className="mt-3 space-y-4">
+      <section className="mt-9 px-5">
+        <h2 className="text-xl font-extrabold tracking-tight text-ink">매장 정보</h2>
+        <dl className="mt-3 space-y-3 text-[15px]">
+          <div className="flex gap-3">
+            <dt className="flex w-20 shrink-0 items-center gap-1.5 text-muted">
+              <Icon className="size-4" name="clock" />
+              영업시간
+            </dt>
+            <dd className="text-ink">
+              {store.openTime} ~ {store.closeTime}
+            </dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="flex w-20 shrink-0 items-center gap-1.5 text-muted">
+              <Icon className="size-4" name="calendar" />
+              휴무
+            </dt>
+            <dd className="text-ink">{store.closeDay}</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="flex w-20 shrink-0 items-center gap-1.5 text-muted">
+              <Icon className="size-4" name="pin" />
+              주소
+            </dt>
+            <dd className="text-ink">{store.address}</dd>
+          </div>
+        </dl>
+        <KakaoMap lat={store.lat} lng={store.lng} />
+        <div className="mt-3 flex gap-2">
+          <AppButton className="flex-1" onClick={copyAddress} variant="secondary">
+            <Icon className="size-4" name="copy" />
+            주소 복사
+          </AppButton>
+          <a
+            className={`${buttonBase} ${buttonVariants.secondary} flex-1`}
+            href={`https://map.kakao.com/link/map/${encodeURIComponent(store.name)},${store.lat},${store.lng}`}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <Icon className="size-4" name="external" />
+            카카오맵에서 보기
+          </a>
+        </div>
+        <p aria-live="polite" className="mt-2 min-h-5 text-sm font-medium text-body" role="status">
+          {copyStatus === "success" && "주소를 복사했어요."}
+          {copyStatus === "failure" && "복사하지 못했어요. 주소를 길게 눌러 직접 복사해 주세요."}
+        </p>
+      </section>
+
+      <section className="mt-7 scroll-mt-4 px-5" id="reviews">
+        <h2 className="text-xl font-extrabold tracking-tight text-ink">
+          리뷰 <span className="text-muted">{count.toLocaleString()}</span>
+        </h2>
+        <ul className="mt-2 divide-y divide-line">
+          {myReviews.map((review) => (
+            <li className="py-4" key={review.id}>
+              <div className="flex items-center gap-2">
+                <Stars value={review.rating} />
+                <span className="rounded bg-ink px-1.5 py-0.5 text-xs font-bold text-white">내 리뷰</span>
+              </div>
+              <p className="mt-2 text-[15px] leading-6 text-body">{review.content}</p>
+              <p className="mt-2 text-xs text-muted">{state.user?.nickname ?? "나"}</p>
+            </li>
+          ))}
           {store.reviews.map((review) => (
-            <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4" key={review.id}>
-              <p className="font-semibold">★ {review.review}</p><p className="mt-1 text-xs text-stone-500">{review.nickname} | {review.timestamp}</p><p className="mt-2 text-sm text-stone-700">{review.reviewContent}</p>
-            </article>
+            <li className="py-4" key={`${review.nickname}-${review.date}`}>
+              <Stars value={review.rating} />
+              <p className="mt-2 text-[15px] leading-6 text-body">{review.content}</p>
+              <p className="mt-2 text-xs text-muted">
+                {review.nickname} · {review.date.replaceAll("-", ".")}
+              </p>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 mx-auto w-full max-w-xl border-t border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_-4px_18px_rgba(36,21,14,0.08)]">
-        {(!store.waitingFlag || !store.reservationFlag) && <p className="mb-2 text-center text-xs text-[var(--text-muted)]" role="status">{!store.waitingFlag && !store.reservationFlag ? "현재 웨이팅과 예약을 이용할 수 없습니다." : !store.waitingFlag ? "현재 웨이팅을 이용할 수 없습니다." : "현재 예약을 이용할 수 없습니다."}</p>}
-        <div className="flex gap-2">
-        <AppButton className="flex-1" disabled={!store.waitingFlag} onClick={() => setModal("wait")} variant="secondary">
-          {store.waitingFlag ? "웨이팅 가능" : "웨이팅 불가"}
-        </AppButton>
-        <AppButton className="flex-1" disabled={!store.reservationFlag} onClick={() => setModal("reserve")}>
-          {store.reservationFlag ? "예약 가능" : "예약 불가"}
-        </AppButton>
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] border-t border-line bg-surface/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        {reason && <p className="mb-2 text-center text-sm text-muted">{reason}</p>}
+        <div className="flex items-center gap-2">
+          <LikeButton className="size-12 rounded-xl bg-fill" storeId={store.id} storeName={store.name} />
+          {waitingHere ? (
+            <Link className={`${buttonBase} ${buttonVariants.primary} flex-1`} href="/my-wait">
+              내 순서 보기
+            </Link>
+          ) : (
+            <AppButton className="flex-1" disabled={!store.waitingOpen} onClick={() => openSheet("wait")}>
+              {store.waitingOpen ? "웨이팅 등록" : "웨이팅 마감"}
+            </AppButton>
+          )}
+          <AppButton className="flex-1" disabled={!store.reservationOpen} onClick={() => openSheet("reserve")} variant="dark">
+            {store.reservationOpen ? "예약하기" : "예약 불가"}
+          </AppButton>
         </div>
       </div>
 
-      <AppDialog onClose={() => setModal(null)} open={modal === "photo"} title="매장 사진 확대"><Image alt={`${store.name} 확대 사진`} className="mt-5 h-auto w-full rounded-2xl" height={640} src={selectedImage} unoptimized width={640} /></AppDialog>
-      <AppDialog onClose={() => setModal(null)} open={modal === "wait"} title="웨이팅 신청"><p className="mt-3 text-sm text-[var(--text-muted)]">대기 예상 시간은 25분입니다.</p><Counter label="성인" value={adultCount} onChange={setAdultCount} /><Counter label="아동" value={childCount} onChange={setChildCount} /><AppButton className="mt-5" disabled={adultCount === 0} fullWidth>웨이팅 신청하기</AppButton></AppDialog>
-      <AppDialog onClose={() => setModal(null)} open={modal === "reserve"} title="예약 신청"><p className="mt-3 text-sm text-[var(--text-muted)]">예약 시간을 선택해주세요.</p><div className="mt-4 grid grid-cols-3 gap-2">{["10:00", "11:30", "13:00", "14:30", "17:00", "18:30", "19:00"].map((time) => <button aria-pressed={reservationTime === time} className={reservationTime === time ? "min-h-11 rounded-xl bg-[var(--primary)] text-white" : "min-h-11 rounded-xl bg-[var(--surface-warm)] text-[var(--primary)]"} key={time} onClick={() => setReservationTime(time)} type="button">{time}</button>)}</div><AppButton className="mt-5" disabled={!reservationTime} fullWidth>예약 신청하기</AppButton></AppDialog>
+      <WaitSheet onClose={() => setSheet(null)} open={sheet === "wait"} store={store} />
+      {sheet === "reserve" && <ReserveSheet onClose={() => setSheet(null)} store={store} />}
     </main>
   );
-}
-
-function Counter({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return <div className="mt-4 flex min-h-11 items-center justify-between"><span className="font-bold text-[var(--text-strong)]">{label}</span><div className="flex items-center gap-3"><button aria-label={`${label} 감소`} className="grid size-11 place-items-center rounded-full bg-[var(--surface-warm)] text-lg" onClick={() => onChange(Math.max(0, value - 1))} type="button">−</button><span className="w-5 text-center font-bold">{value}</span><button aria-label={`${label} 증가`} className="grid size-11 place-items-center rounded-full bg-[var(--surface-warm)] text-lg" onClick={() => onChange(value + 1)} type="button">＋</button></div></div>;
 }

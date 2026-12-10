@@ -2,40 +2,42 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppButton } from "@/components/ui/AppButton";
-import { IconButton } from "@/components/ui/IconButton";
+import { Icon } from "@/components/ui/Icon";
+import { isSearchable } from "@/features/discovery/search";
 
-type SearchFormProps = {
-  initialKeyword?: string;
-};
-
-export default function SearchForm({ initialKeyword = "" }: SearchFormProps) {
+export default function SearchForm({ initialKeyword = "" }: { initialKeyword?: string }) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(initialKeyword);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalizedKeyword = keyword.trim();
-    if (normalizedKeyword) router.push(`/search/${encodeURIComponent(normalizedKeyword)}`);
+    if (isSearchable(normalizedKeyword)) router.push(`/search/${encodeURIComponent(normalizedKeyword)}`);
   }
 
   return (
-    <form className="space-y-2" onSubmit={handleSubmit}>
-      <label className="block text-sm font-bold text-[var(--text-strong)]" htmlFor="store-search">매장 검색</label>
-      <div className="flex gap-2">
-      <div className="relative min-w-0 flex-1">
+    <form className="flex min-h-12 min-w-0 flex-1 items-center rounded-xl bg-fill focus-within:ring-2 focus-within:ring-ink" onSubmit={handleSubmit} role="search">
+      <button aria-label="검색" className="grid size-12 shrink-0 place-items-center text-muted" type="submit">
+        <Icon name="search" />
+      </button>
+      <label className="sr-only" htmlFor="store-search">
+        매장 검색
+      </label>
       <input
-        className="min-h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] py-3 pl-4 pr-12 text-base text-[var(--text-strong)] placeholder:text-[var(--text-muted)]"
+        autoComplete="off"
+        className="h-12 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        enterKeyHint="search"
         id="store-search"
         onChange={(event) => setKeyword(event.target.value)}
-        placeholder="검색어를 입력하세요."
+        placeholder="매장, 지역, 메뉴 검색"
         type="search"
         value={keyword}
       />
-      {keyword && <IconButton aria-label="검색어 지우기" className="absolute right-0 top-0" onClick={() => setKeyword("")}>×</IconButton>}
-      </div>
-      <AppButton type="submit">검색</AppButton>
-      </div>
+      {keyword && (
+        <button aria-label="검색어 지우기" className="grid size-12 shrink-0 place-items-center text-muted" onClick={() => setKeyword("")} type="button">
+          <Icon className="size-4" name="close" />
+        </button>
+      )}
     </form>
   );
 }

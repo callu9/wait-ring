@@ -1,19 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  filterStores,
-  sortStores,
-  storePreviews,
-  type AvailabilityFilter,
-  type StoreSort,
-} from "@/features/discovery/search";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { filterStores, popularKeywords, sortStores, type AvailabilityFilter, type StoreSort } from "@/features/discovery/search";
+import { stores } from "@/features/store/store";
+import { addRecentSearch } from "@/features/user/state";
+import { update } from "@/features/user/useAppState";
 import SearchForm from "./SearchForm";
 import StoreList from "./StoreList";
-import { FilterChip } from "@/components/ui/FilterChip";
+import { BackButton } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PageHeader } from "@/components/layout/PageHeader";
-import Link from "next/link";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { KeywordLink } from "@/components/ui/KeywordLink";
 
 const filters: { label: string; value: AvailabilityFilter }[] = [
   { label: "전체", value: "all" },
@@ -21,55 +19,82 @@ const filters: { label: string; value: AvailabilityFilter }[] = [
   { label: "예약 가능", value: "reservation" },
 ];
 
+/** keyword 는 이미 디코딩된 검색어다. */
 export default function SearchResults({ keyword }: { keyword: string }) {
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
-  const [sort, setSort] = useState<StoreSort>("default");
-  const stores = useMemo(
-    () => sortStores(filterStores(storePreviews, keyword, availability), sort),
-    [availability, keyword, sort],
-  );
+  const [sort, setSort] = useState<StoreSort>("recommended");
+  const results = useMemo(() => sortStores(filterStores(stores, keyword, availability), sort), [availability, keyword, sort]);
+
+  useEffect(() => {
+    update((state) => addRecentSearch(state, keyword));
+  }, [keyword]);
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 pt-6">
-      <PageHeader backHref="/search" title="검색 결과" />
-      <SearchForm initialKeyword={keyword} />
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="검색 필터">
-          {filters.map((filter) => (
-            <FilterChip
-              key={filter.value}
-              onClick={() => setAvailability(filter.value)}
-              selected={availability === filter.value}
-              type="button"
-            >
-              {filter.label}
-            </FilterChip>
-          ))}
-        </div>
-        {stores.length > 0 && (
+    <main className="pb-10">
+      <div className="sticky top-0 z-20 flex items-center gap-1 bg-surface/95 py-2 pl-2 pr-5 backdrop-blur">
+        <BackButton fallbackHref="/search" />
+        <SearchForm initialKeyword={keyword} key={keyword} />
+      </div>
+
+      <div aria-label="검색 필터" className="no-scrollbar mt-2 flex gap-2 overflow-x-auto px-5" role="group">
+        {filters.map((filter) => (
+          <FilterChip key={filter.value} onClick={() => setAvailability(filter.value)} selected={availability === filter.value}>
+            {filter.label}
+          </FilterChip>
+        ))}
+      </div>
+
+      <section className="mt-5 px-5">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <h1 aria-live="polite" className="min-w-0 text-base font-bold text-ink">
+            <span className="text-brand-ink">{keyword}</span> 검색 결과 {results.length}곳
+          </h1>
           <label className="sr-only" htmlFor="store-sort">
-            검색 결과 정렬
+            정렬
           </label>
-        )}
-        {stores.length > 0 && (
           <select
-            className="min-h-11 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm"
+            className="min-h-11 shrink-0 rounded-lg bg-transparent pl-2 text-sm font-bold text-body"
             id="store-sort"
             onChange={(event) => setSort(event.target.value as StoreSort)}
             value={sort}
           >
-            <option value="default">기본 순</option>
-            <option value="review">인기 순</option>
-            <option value="liked">좋아요 순</option>
+            <option value="recommended">추천순</option>
+            <option value="rating">평점순</option>
+            <option value="liked">찜 많은 순</option>
+            <option value="wait">대기 짧은 순</option>
           </select>
-        )}
-      </div>
-      <section className="mt-6">
-        <h2 className="text-lg font-extrabold text-[var(--text-strong)]"><span className="text-[var(--primary)]">{keyword}</span> 검색 결과</h2>
-        {stores.length > 0 ? (
-          <StoreList stores={stores} />
+        </div>
+
+        {results.length > 0 ? (
+          <div className="-mr-3">
+            <StoreList stores={results} />
+          </div>
         ) : (
-          <div className="mt-4"><EmptyState action={<Link className="inline-flex min-h-11 items-center px-2 font-bold text-[var(--primary)] underline" href="/search">다시 검색하기</Link>} description={`“${keyword}”와 일치하는 매장을 찾지 못했어요.`} title="검색 결과가 없습니다." /></div>
+          <EmptyState
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {popularKeywords.slice(0, 4).map((item) => (
+                  <KeywordLink href={`/search/${encodeURIComponent(item)}`} key={item}>
+                    {item}
+                  </KeywordLink>
+                ))}
+              </div>
+            }
+            description={
+              availability === "all"
+                ? `"${keyword}"와 맞는 매장이 없어요. 이런 검색어는 어때요?`
+                : "조건에 맞는 매장이 없어요. 필터를 전체로 바꾸거나 다른 검색어로 찾아보세요."
+            }
+            icon="search"
+            title="검색 결과가 없어요"
+          />
+        )}
+        {results.length === 0 && (
+          <p className="text-center">
+            <Link className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-body underline" href="/search">
+              검색 화면으로 돌아가기
+            </Link>
+          </p>
         )}
       </section>
     </main>

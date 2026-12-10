@@ -19,3 +19,32 @@ test("traps focus, closes, and restores focus to its trigger", async () => {
   expect(trigger).toHaveFocus();
   trigger.remove();
 });
+
+test("keeps keyboard control after a click on non-interactive content", async () => {
+  const user = userEvent.setup();
+  const onClose = jest.fn();
+  render(<AppDialog onClose={onClose} open title="예약하기"><p>안내 문구</p><button>확인</button></AppDialog>);
+
+  await user.click(screen.getByText("안내 문구"));
+  expect(screen.getByRole("dialog")).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(screen.getByRole("button", { name: "확인" })).toHaveFocus();
+  await user.click(screen.getByText("안내 문구"));
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("moves focus into the page when the element that opened it is gone", () => {
+  const main = document.createElement("main");
+  main.innerHTML = "<button>열기</button><a href='/'>본문 첫 링크</a>";
+  document.body.append(main);
+  const trigger = main.querySelector("button")!;
+  trigger.focus();
+  const { rerender } = render(<AppDialog onClose={jest.fn()} open title="취소 확인">내용</AppDialog>);
+
+  trigger.remove();
+  rerender(<AppDialog onClose={jest.fn()} open={false} title="취소 확인">내용</AppDialog>);
+
+  expect(main.querySelector("a")).toHaveFocus();
+  main.remove();
+});

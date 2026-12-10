@@ -1,16 +1,21 @@
-import type { StorePreview } from "@/features/discovery/search";
-import StoreCard from "./StoreCard";
+import type { Store } from "@/data/stores";
+import StoreCard, { StoreRow } from "./StoreCard";
 
-type StoreListProps = {
-  stores: StorePreview[];
-  horizontal?: boolean;
-};
+export default function StoreList({ horizontal = false, ranked = false, stores }: { stores: Store[]; horizontal?: boolean; ranked?: boolean }) {
+  if (horizontal) {
+    return (
+      <div className="no-scrollbar flex snap-x gap-3.5 overflow-x-auto px-5 pb-1 scroll-px-5">
+        {stores.map((store) => (
+          <StoreCard key={store.id} store={store} />
+        ))}
+      </div>
+    );
+  }
 
-export default function StoreList({ stores, horizontal = false }: StoreListProps) {
   return (
-    <div className={horizontal ? "flex snap-x gap-4 overflow-x-auto pb-3 pr-5" : "grid gap-4 sm:grid-cols-2"}>
-      {stores.map((store) => (
-        <StoreCard key={store.id} store={store} />
+    <div className="divide-y divide-line">
+      {stores.map((store, index) => (
+        <StoreRow key={store.id} rank={ranked ? index + 1 : undefined} store={store} />
       ))}
     </div>
   );

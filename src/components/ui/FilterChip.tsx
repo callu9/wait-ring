@@ -4,5 +4,18 @@ import { cx } from "./classNames";
 type FilterChipProps = ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean };
 
 export function FilterChip({ children, className, selected = false, type = "button", ...props }: FilterChipProps) {
-  return <button aria-pressed={selected} className={cx("min-h-11 rounded-full px-4 text-sm font-bold transition-colors", selected ? "bg-[var(--primary)] text-white" : "bg-[var(--surface-warm)] text-[var(--primary)] hover:bg-[#f7d8c7]", className)} type={type} {...props}>{children}</button>;
+  return (
+    <button
+      aria-pressed={selected}
+      className={cx(
+        "min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors",
+        selected ? "bg-ink text-white" : "bg-fill text-body hover:bg-line",
+        className,
+      )}
+      type={type}
+      {...props}
+    >
+      {children}
+    </button>
+  );
 }

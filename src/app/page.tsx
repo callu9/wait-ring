@@ -1,49 +1,85 @@
-import Image from "next/image";
 import Link from "next/link";
 import StoreList from "@/components/discovery/StoreList";
-import { storePreviews } from "@/features/discovery/search";
-import locationImage from "@/image/location-logout.png";
-import legacyStorage from "@/storage";
+import { Rating } from "@/components/discovery/StoreCard";
+import { Icon, Logo } from "@/components/ui/Icon";
+import { KeywordLink } from "@/components/ui/KeywordLink";
+import { AlarmBell, HomeTicket } from "@/components/waiting/HomeStatus";
+import { sortStores } from "@/features/discovery/search";
+import { stores } from "@/features/store/store";
+
+const categories = [...new Set(stores.map((store) => store.category))];
+const shortWaitStores = sortStores(stores.filter((store) => store.waitingOpen), "wait");
+const popularStores = sortStores(stores, "liked").slice(0, 5);
+const recentReviews = stores
+  .flatMap((store) => store.reviews.map((review) => ({ ...review, store })))
+  .sort((a, b) => b.date.localeCompare(a.date))
+  .slice(0, 3);
+
+function SectionTitle({ children, description }: { children: string; description?: string }) {
+  return (
+    <div className="px-5">
+      <h2 className="text-xl font-extrabold tracking-tight text-ink">{children}</h2>
+      {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+    </div>
+  );
+}
 
 export default function HomePage() {
-  const reviews = legacyStorage.reviewData.slice(0, 3) as { id: number; name: string; review: string; reviewContent: string }[];
-
   return (
-    <main className="mx-auto w-full max-w-xl px-5 pb-8 pt-6">
-      <div className="flex justify-between">
-        <p className="text-sm font-bold text-[var(--primary)]">WAIT-RING</p>
-        <Link aria-label="알림" className="grid size-11 place-items-center rounded-full text-sm font-bold text-[var(--primary)] hover:bg-[var(--surface-warm)]" href="/alarm">알림</Link>
+    <main className="pb-10">
+      <div className="flex min-h-16 items-center justify-between px-5 pr-3 pt-2">
+        <Logo />
+        <AlarmBell />
       </div>
-      <header className="mt-6">
-        <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-[var(--text-strong)]">
-          기다림을 줄이고,<br /><span className="text-[var(--primary)]">맛있는 시간을 늘려요.</span>
+
+      <HomeTicket />
+
+      <header className="px-5 pt-2">
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink">
+          줄은 웨이링이 설게요.{" "}
+          <br />
+          <span className="text-brand-ink">순서가 오면 알려드려요.</span>
         </h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--text-muted)]">지금 웨이팅 가능한 맛집을 빠르게 찾아보세요.</p>
+        <Link className="mt-5 flex min-h-12 items-center gap-2.5 rounded-xl bg-fill px-4 text-muted transition-colors hover:bg-line" href="/search">
+          <Icon name="search" />
+          매장, 지역, 메뉴 검색
+        </Link>
       </header>
+
+      <nav aria-label="카테고리" className="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-5">
+        {categories.map((category) => (
+          <KeywordLink href={`/search/${encodeURIComponent(category)}`} key={category}>
+            {category}
+          </KeywordLink>
+        ))}
+      </nav>
+
       <section className="mt-10">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">지금 인기 있는 맛집</h2>
+        <SectionTitle description="지금 걸면 가장 빨리 들어갈 수 있어요.">지금 웨이팅 짧은 곳</SectionTitle>
         <div className="mt-4">
-          <StoreList horizontal stores={storePreviews} />
+          <StoreList horizontal stores={shortWaitStores} />
         </div>
       </section>
+
       <section className="mt-10">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">내 주변 웨이팅</h2>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <Image alt="로그인 후 주변 매장을 확인할 수 있습니다." className="h-auto w-full" src={locationImage} />
-          <div className="px-4 pb-4 text-center"><p className="text-sm text-[var(--text-muted)]">로그인하면 내 주변 웨이팅 맛집을 볼 수 있어요.</p><Link className="mt-2 inline-flex min-h-11 items-center px-2 text-sm font-bold text-[var(--primary)] underline" href="/login">로그인하고 주변 맛집 보기</Link></div>
+        <SectionTitle description="찜이 많은 순서예요.">인기 맛집</SectionTitle>
+        <div className="mt-2 px-5 pr-2">
+          <StoreList ranked stores={popularStores} />
         </div>
       </section>
+
       <section className="mt-10">
-        <h2 className="text-xl font-extrabold text-[var(--text-strong)]">최근 작성된 리뷰</h2>
-        <div className="mt-4 space-y-3">
-          {reviews.map((review) => (
-            <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5" key={review.id}>
-              <div className="flex justify-between gap-3">
-                <h3 className="font-bold text-[var(--text-strong)]">{review.name}</h3>
-                <span className="text-sm font-bold text-[var(--primary)]">★ {review.review}</span>
+        <SectionTitle>최근 리뷰</SectionTitle>
+        <div className="mt-4 space-y-3 px-5">
+          {recentReviews.map((review) => (
+            <Link className="block rounded-2xl bg-fill p-4 transition-colors hover:bg-line" href={`/store/${review.store.id}`} key={`${review.store.id}-${review.nickname}`}>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <h3 className="truncate font-bold text-ink">{review.store.name}</h3>
+                <Rating value={review.rating} />
               </div>
-              <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--text-muted)]">{review.reviewContent}</p>
-            </article>
+              <p className="mt-2 line-clamp-2 text-sm leading-6 text-body">{review.content}</p>
+              <p className="mt-2 text-xs text-muted">{review.nickname}</p>
+            </Link>
           ))}
         </div>
       </section>

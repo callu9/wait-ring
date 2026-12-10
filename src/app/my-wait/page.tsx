@@ -1,2 +1,5 @@
-import { MyWaitScreen } from "@/components/account/UserScreens";
-export default function MyWaitPage() { return <MyWaitScreen />; }
+import { MyWaitScreen } from "@/components/waiting/MyWaitScreen";
+
+export default function MyWaitPage() {
+  return <MyWaitScreen />;
+}

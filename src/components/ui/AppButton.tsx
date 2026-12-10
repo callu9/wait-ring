@@ -2,42 +2,25 @@ import type { ButtonHTMLAttributes } from "react";
 import { cx } from "./classNames";
 
 type AppButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "destructive";
+  variant?: "primary" | "secondary" | "dark" | "ghost" | "destructive";
   fullWidth?: boolean;
-  loading?: boolean;
 };
 
-const variants = {
-  primary: "bg-[var(--primary)] text-white hover:bg-[var(--primary-pressed)]",
-  secondary: "bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[#f7d8c7]",
-  ghost: "bg-transparent text-[var(--text-default)] hover:bg-[var(--surface-warm)]",
-  destructive: "bg-[var(--danger)] text-white hover:bg-[#8c1d18]",
+export const buttonBase =
+  "inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-4 text-[15px] font-bold transition-colors disabled:cursor-not-allowed disabled:bg-fill disabled:text-muted";
+
+export const buttonVariants = {
+  primary: "bg-brand-ink text-white hover:bg-[#b93200]",
+  secondary: "bg-fill text-ink hover:bg-line",
+  dark: "bg-ink text-white hover:bg-black",
+  ghost: "bg-transparent text-body hover:bg-fill",
+  destructive: "bg-danger text-white hover:bg-[#a32016]",
 };
 
-export function AppButton({
-  children,
-  className,
-  disabled,
-  fullWidth = false,
-  loading = false,
-  type = "button",
-  variant = "primary",
-  ...props
-}: AppButtonProps) {
+export function AppButton({ children, className, fullWidth = false, type = "button", variant = "primary", ...props }: AppButtonProps) {
   return (
-    <button
-      aria-busy={loading || undefined}
-      className={cx(
-        "inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45",
-        variants[variant],
-        fullWidth && "w-full",
-        className,
-      )}
-      disabled={disabled || loading}
-      type={type}
-      {...props}
-    >
-      {loading ? "처리 중" : children}
+    <button className={cx(buttonBase, buttonVariants[variant], fullWidth && "w-full", className)} type={type} {...props}>
+      {children}
     </button>
   );
 }

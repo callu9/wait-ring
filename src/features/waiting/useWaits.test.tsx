@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { emptyState, login, logout } from "@/features/user/state";
+import { addRecentSearch, emptyState, login, logout } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
 import { stores } from "@/server/stores";
 import { joinWait } from "@/server/waits";
@@ -151,4 +151,31 @@ test("저장소에 쓸 수 없어도 이 탭의 로그인으로 웨이팅을 받
 
   await waitFor(() => expect(result.current.active).not.toBeNull());
   blocked.mockRestore();
+});
+
+test.each([
+  ["", false],
+  [" 그 뒤에 또 저장에 실패해도", true],
+])("저장에 실패한 탭도 다른 탭이 로그인하면 늦게 온 401 을 버린다.%s", async (_, failsAgain) => {
+  const { release, released } = hold();
+  server.use(http.get(WAITS_PATH, async () => (await released, HttpResponse.json({ error: "만료" }, { status: 401 }))));
+  const requests = recordRequests();
+  loginAs("가나");
+  renderHook(() => useWaits());
+  await waitFor(() => expect(requests).toHaveLength(1));
+  const failToSave = (keyword: string) => {
+    const blocked = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    act(() => update((state) => addRecentSearch(state, keyword)));
+    blocked.mockRestore();
+  };
+  failToSave("라멘");
+  const written = otherTabLogsIn("다라");
+  if (failsAgain) failToSave("버거");
+
+  release();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  expect(window.localStorage.getItem("waitring:v2")).toBe(written);
 });

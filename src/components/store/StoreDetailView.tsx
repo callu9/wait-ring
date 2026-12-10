@@ -10,6 +10,7 @@ import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { storeRating, waitMinutes, type Store } from "@/features/store/store";
+import { useStores } from "@/features/store/useStores";
 import { useAppState } from "@/features/user/useAppState";
 import { useWaits } from "@/features/waiting/useWaits";
 import KakaoMap from "./KakaoMap";
@@ -76,6 +77,8 @@ export default function StoreDetailView({ store }: { store: Store }) {
   const waitingHere = useWaits().active?.storeId === store.id;
   const likedCount = store.liked + (state.likedIds.includes(store.id) ? 1 : 0);
   const reason = unavailableReason(store);
+  // 뒤로 가기는 예전에 그린 서버 화면을 되살리므로, 대기 팀 수는 다시 받은 값으로 보여 준다.
+  const live = useStores([store.id]).stores.get(store.id) ?? store;
 
   function openSheet(kind: "wait" | "reserve") {
     if (state.user) setSheet(kind);
@@ -130,10 +133,10 @@ export default function StoreDetailView({ store }: { store: Store }) {
         {store.waitingOpen ? (
           <div>
             <p className="text-lg font-bold text-ink">
-              {store.waitingTeams === 0 ? "지금 바로 입장할 수 있어요" : `현재 ${store.waitingTeams}팀 대기 중`}
+              {live.waitingTeams === 0 ? "지금 바로 입장할 수 있어요" : `현재 ${live.waitingTeams}팀 대기 중`}
             </p>
             <p className="text-sm text-muted">
-              {store.waitingTeams === 0 ? "기다리는 팀이 없어요." : `예상 대기 약 ${waitMinutes(store.waitingTeams, store)}분`}
+              {live.waitingTeams === 0 ? "기다리는 팀이 없어요." : `예상 대기 약 ${waitMinutes(live.waitingTeams, live)}분`}
             </p>
           </div>
         ) : (
@@ -257,7 +260,7 @@ export default function StoreDetailView({ store }: { store: Store }) {
         </div>
       </div>
 
-      {sheet === "wait" && <WaitSheet onClose={() => setSheet(null)} open store={store} />}
+      {sheet === "wait" && <WaitSheet onClose={() => setSheet(null)} open store={live} />}
       {sheet === "reserve" && <ReserveSheet onClose={() => setSheet(null)} store={store} />}
     </main>
   );

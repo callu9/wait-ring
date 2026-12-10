@@ -23,6 +23,11 @@ function read(): AppState {
   return cache;
 }
 
+/** 렌더와 상관없이 지금 로그인한 닉네임. 늦게 온 응답이 누구 것인지 확인할 때 쓴다. */
+export function currentNickname() {
+  return read().user?.nickname ?? null;
+}
+
 /** 저장소를 다시 읽는다. 다른 탭이 바꿨을 때와 테스트에서 쓴다. */
 export function reload() {
   loaded = false;

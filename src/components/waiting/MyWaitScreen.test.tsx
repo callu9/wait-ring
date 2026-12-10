@@ -6,7 +6,7 @@ import { dateKey, login, reserve, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
 import { WAITS_PATH, type Wait } from "@/features/waiting/api";
 import { POLL_MS, shouldPoll } from "@/features/waiting/useWaits";
-import { advanceQueue, joinWait, listWaits } from "@/server/waits";
+import { advanceQueue, enterWait, joinWait, listWaits, resetWaits } from "@/server/waits";
 import { server, signIn } from "@/test-utils/server";
 import { HistoryScreen } from "./HistoryScreen";
 import { MyWaitScreen } from "./MyWaitScreen";
@@ -206,4 +206,37 @@ test("세션이 없으면 이 브라우저에서도 로그아웃한다", async (
 
   expect(await screen.findByRole("link", { name: "로그인하고 시작하기" })).toBeInTheDocument();
   expect(stored().user).toBeNull();
+});
+
+/** 8번 매장에서 입장까지 마친 방문의 리뷰 시트를 연다. */
+async function openReviewSheet() {
+  const user = userEvent.setup();
+  loginAs("테스터");
+  const joined = joinWait("테스터", stores[4], 2, 0);
+  if ("ok" in joined) enterWait("테스터", joined.ok.id);
+  render(<HistoryScreen />);
+  await user.click(await screen.findByRole("button", { name: "리뷰 쓰기" }));
+  const dialog = within(screen.getByRole("dialog", { name: "리뷰 쓰기" }));
+  await user.click(dialog.getByRole("radio", { name: "5점" }));
+  await user.type(dialog.getByLabelText("내용"), "팬케이크가 폭신하고 맛있었어요.");
+  return { user, dialog };
+}
+
+test("계정이 바뀌면 앞사람의 리뷰 시트를 닫는다", async () => {
+  await openReviewSheet();
+
+  act(() => loginAs("다른사람"));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("등록하는 때에 내 목록에 없는 방문에는 리뷰를 남기지 않는다", async () => {
+  const { user, dialog } = await openReviewSheet();
+  resetWaits();
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await screen.findByText("지난 웨이팅이 없어요");
+
+  await user.click(dialog.getByRole("button", { name: "리뷰 등록" }));
+
+  expect(stored().reviews).toEqual([]);
 });

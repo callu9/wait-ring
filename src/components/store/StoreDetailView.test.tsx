@@ -4,9 +4,10 @@ import { HttpResponse, http } from "msw";
 import { stores } from "@/server/stores";
 import { login, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
+import { STORES_PATH } from "@/features/store/api";
 import { WAITS_PATH, type WaitError } from "@/features/waiting/api";
 import { joinWait, listWaits } from "@/server/waits";
-import { recordRequests, server, signIn, signOut } from "@/test-utils/server";
+import { server, signIn, signOut } from "@/test-utils/server";
 import StoreDetailView from "./StoreDetailView";
 
 const mockPush = jest.fn();
@@ -123,7 +124,10 @@ test("보내는 동안에는 버튼을 막아 한 번만 접수한다", async ()
   const responded = new Promise<void>((resolve) => (respond = resolve));
   server.use(http.post(WAITS_PATH, () => responded, { once: true }));
   loginAs("테스터");
-  const requests = recordRequests();
+  const posts: string[] = [];
+  server.events.on("request:start", ({ request }) => {
+    if (request.method === "POST") posts.push(new URL(request.url).pathname);
+  });
   render(<StoreDetailView store={brunch} />);
   const { user, dialog, submit } = await openSheet();
   await submit();
@@ -135,6 +139,16 @@ test("보내는 동안에는 버튼을 막아 한 번만 접수한다", async ()
 
   expect(await screen.findByRole("link", { name: "내 순서 보기" })).toBeInTheDocument();
   expect(listWaits("테스터")).toHaveLength(1);
-  // 화면과 시트가 열릴 때, 접수, 접수 뒤 다시 받기.
-  expect(requests.filter((path) => path === WAITS_PATH)).toHaveLength(4);
+  expect(posts).toEqual([WAITS_PATH]);
+});
+
+test("서버가 그려 준 대기 팀 수가 낡았으면 다시 받은 값으로 보여 준다", async () => {
+  server.use(http.get(STORES_PATH, () => HttpResponse.json([{ ...brunch, waitingTeams: brunch.waitingTeams + 1 }])));
+  loginAs("테스터");
+  render(<StoreDetailView store={brunch} />);
+
+  expect(await screen.findByText("현재 3팀 대기 중")).toBeInTheDocument();
+  expect(screen.getByText("예상 대기 약 15분")).toBeInTheDocument();
+  const { dialog } = await openSheet();
+  expect(dialog.getByText("내 앞 3팀")).toBeInTheDocument();
 });

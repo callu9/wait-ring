@@ -34,7 +34,8 @@ export function WaitSheet({ onClose, open, store }: { store: Store; open: boolea
       onClose();
       return router.push("/my-wait");
     }
-    setProblem(result);
+    // 계정이 바뀌어 버린 응답은 지금 사용자에게 알릴 것이 없다.
+    setProblem(result === "stale" ? null : result);
     setSubmitting(false);
   }
 

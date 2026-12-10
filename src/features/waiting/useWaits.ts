@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Store } from "@/features/store/store";
 import type { StoresStatus } from "@/features/store/useStores";
 import { addAlarm, logout, type AppState } from "@/features/user/state";
-import { update, useAppState } from "@/features/user/useAppState";
+import { currentNickname, update, useAppState } from "@/features/user/useAppState";
 import { advancePath, enterPath, waitPath, WAITS_PATH, type JoinRequest, type Wait, type WaitError, type WaitErrorCode, type WaitsResponse } from "./api";
 
 export const POLL_MS = 5000;
@@ -61,15 +61,16 @@ function load(owner: string): Promise<void> {
   const mine = ++generation;
   const promise = fetch(WAITS_PATH)
     .then(async (response) => {
-      if (mine !== generation) return;
+      // 그사이 다른 탭에서 계정이 바뀌었으면 이 응답은 버린다.
+      if (mine !== generation || currentNickname() !== owner) return;
       if (response.status === 401) return expireSession();
       if (!response.ok) throw new Error(`웨이팅 요청 실패: ${response.status}`);
       const waits = (await response.json()) as WaitsResponse;
-      if (mine === generation) receive(owner, waits);
+      if (mine === generation && currentNickname() === owner) receive(owner, waits);
     })
     .catch(() => {
       // 이미 받은 목록이 있으면 그대로 보여 준다.
-      if (mine === generation) publish({ owner, waits: snapshot.owner === owner ? snapshot.waits : null, failed: true });
+      if (mine === generation && currentNickname() === owner) publish({ owner, waits: snapshot.owner === owner ? snapshot.waits : null, failed: true });
     })
     .finally(() => {
       if (inflight?.promise === promise) inflight = null;
@@ -84,24 +85,27 @@ function refetch(owner: string) {
   return load(owner);
 }
 
-export type MutationResult = "ok" | "expired" | "failed" | "not-found" | WaitErrorCode;
+/** "stale" 은 보낸 뒤에 계정이 바뀌어 응답을 버렸다는 뜻이다. */
+export type MutationResult = "ok" | "stale" | "expired" | "failed" | "not-found" | WaitErrorCode;
 
 /** 성공하면 onSuccess 를 부르고, 서버 상태가 화면과 달랐던 실패(404·409)까지 포함해 목록을 다시 받는다. */
 async function mutate<T>(owner: string, path: string, init: RequestInit, onSuccess: (data: T) => void): Promise<MutationResult> {
   let result: MutationResult = "failed";
   try {
     const response = await fetch(path, init);
+    const body: unknown = response.ok || response.status === 409 ? await response.json() : null;
+    if (currentNickname() !== owner) return "stale";
     if (response.status === 401) {
       expireSession();
       return "expired";
     }
     if (response.ok) {
-      onSuccess((await response.json()) as T);
+      onSuccess(body as T);
       result = "ok";
     } else if (response.status === 404) result = "not-found";
-    else if (response.status === 409) result = ((await response.json()) as WaitError).code ?? "failed";
+    else if (response.status === 409) result = (body as WaitError).code ?? "failed";
   } catch {
-    return "failed";
+    return currentNickname() === owner ? "failed" : "stale";
   }
   if (result !== "failed") await refetch(owner);
   return result;
@@ -151,12 +155,15 @@ export function shouldPoll(waits: Wait[] | null, visibility: DocumentVisibilityS
   return visibility === "visible" && activeWait(waits ?? []) !== null;
 }
 
+// 캐시의 주인이 아니라 지금 로그인한 사람으로 보낸다. 다른 탭에서 로그아웃했으면 보내지 않는다.
 function poll() {
-  if (snapshot.owner && shouldPoll(snapshot.waits, document.visibilityState)) load(snapshot.owner);
+  const owner = currentNickname();
+  if (owner && snapshot.owner === owner && shouldPoll(snapshot.waits, document.visibilityState)) load(owner);
 }
 
 function onFocus() {
-  if (snapshot.owner) load(snapshot.owner);
+  const owner = currentNickname();
+  if (owner) load(owner);
 }
 
 // 구독자가 몇이든 타이머와 focus 리스너는 하나만 둔다.
@@ -182,6 +189,8 @@ export function useWaits() {
 
   useEffect(() => {
     if (owner) load(owner);
+    // 첫 렌더는 저장값을 읽기 전이라 null 이므로, 실제로 로그아웃했을 때만 비운다.
+    else if (!currentNickname()) resetWaitsCache();
   }, [owner]);
 
   const mine = owner !== null && current.owner === owner ? current : empty;

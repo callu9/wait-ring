@@ -8,7 +8,8 @@ import { Icon } from "@/components/ui/Icon";
 import { REVIEW_MAX, REVIEW_MIN, addReview, reviewError } from "@/features/user/state";
 import { update } from "@/features/user/useAppState";
 
-export function ReviewSheet({ onClose, store, visitId }: { store: Store; visitId: string; onClose: () => void }) {
+/** fromWait 는 서버에서 입장 완료된 웨이팅에 쓰는 리뷰라는 뜻이다. */
+export function ReviewSheet({ fromWait, onClose, store, visitId }: { fromWait: boolean; store: Store; visitId: string; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export function ReviewSheet({ onClose, store, visitId }: { store: Store; visitId
       setError(problem);
       return;
     }
-    update((state) => addReview(state, visitId, rating, content, Date.now()));
+    update((state) => addReview(state, visitId, rating, content, Date.now(), fromWait ? store.id : undefined));
     onClose();
   }
 

@@ -8,8 +8,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { logout, unreadCount } from "@/features/user/state";
 import { update, useAppState, useHydrated } from "@/features/user/useAppState";
+import { SESSION_PATH } from "@/features/waiting/api";
+import { resetWaitsCache, useWaits } from "@/features/waiting/useWaits";
 
-function Stat({ href, label, value }: { href: string; label: string; value: number }) {
+function Stat({ href, label, value }: { href: string; label: string; value: number | string }) {
   return (
     <Link className="rounded-xl py-3 text-center transition-colors hover:bg-line" href={href}>
       <span className="block text-xl font-extrabold tabular-nums text-ink">{value}</span>
@@ -40,6 +42,14 @@ export function MoreScreen() {
   const hydrated = useHydrated();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const { user } = state;
+  const { status, waits } = useWaits();
+
+  // 서버에 닿지 못해도 이 브라우저에서는 로그아웃한다.
+  async function signOut() {
+    await fetch(SESSION_PATH, { method: "DELETE" }).catch(() => {});
+    update(logout);
+    resetWaitsCache();
+  }
 
   return (
     <main className="pb-10">
@@ -50,7 +60,7 @@ export function MoreScreen() {
             <section className="mx-5 mt-2 rounded-2xl bg-fill p-5">
               <p className="text-xl font-extrabold tracking-tight text-ink">{user.nickname}님</p>
               <div className="mt-3 grid grid-cols-4 gap-1">
-                <Stat href="/etc/my-wait" label="웨이팅" value={state.waits.length} />
+                <Stat href="/etc/my-wait" label="웨이팅" value={status === "ready" ? waits.length : "–"} />
                 <Stat href="/etc/my-wait/reserve" label="예약" value={state.reservations.length} />
                 <Stat href="/etc/review" label="리뷰" value={state.reviews.length} />
                 <Stat href="/liked" label="찜" value={state.likedIds.length} />
@@ -87,9 +97,9 @@ export function MoreScreen() {
       <ConfirmDialog
         cancelLabel="취소"
         confirmLabel="로그아웃"
-        description="기록은 이 브라우저에 닉네임별로 남아 있어요. 같은 닉네임으로 다시 시작하면 웨이팅, 예약, 리뷰, 찜, 알림을 이어서 볼 수 있어요."
+        description="예약, 리뷰, 찜, 알림은 이 브라우저에 닉네임별로 남고, 웨이팅은 데모 서버에 남아요. 같은 닉네임으로 다시 시작하면 이어서 볼 수 있어요."
         onClose={() => setConfirmingLogout(false)}
-        onConfirm={() => update(logout)}
+        onConfirm={signOut}
         open={confirmingLogout}
         title="로그아웃할까요?"
       />

@@ -14,10 +14,11 @@ import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
 import { pastReservations } from "@/features/user/state";
 import { useStores } from "@/features/store/useStores";
 import { useAppState, useNow } from "@/features/user/useAppState";
+import { useWaits } from "@/features/waiting/useWaits";
 import { ReviewSheet } from "./ReviewSheet";
 
 type Tab = "wait" | "reserve";
-type HistoryItem = { id: string; store: Store; detail: string; visited: boolean };
+type HistoryItem = { kind: Tab; id: string; store: Store; detail: string; visited: boolean };
 const PANEL_ID = "history-panel";
 
 function HistoryList({ emptyTitle, items, onReview }: { items: HistoryItem[]; emptyTitle: string; onReview: (item: HistoryItem) => void }) {
@@ -69,7 +70,8 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [reviewTarget, setReviewTarget] = useState<HistoryItem | null>(null);
 
-  const pastWaits = state.waits.filter((wait) => wait.status === "done" || wait.status === "canceled");
+  const serverWaits = useWaits();
+  const pastWaits = serverWaits.waits.filter((wait) => wait.status === "done" || wait.status === "canceled");
   const pastReserves = pastReservations(state, now);
   const { retry, status, stores } = useStores([...pastWaits, ...pastReserves].map((item) => item.storeId));
 
@@ -77,13 +79,13 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
     const store = stores.get(wait.storeId);
     if (!store) return [];
     const detail = `${dateTimeLabel(wait.endedAt ?? wait.createdAt)} · ${partyLabel(wait.adults, wait.children)}`;
-    return [{ id: wait.id, store, detail, visited: wait.status === "done" }];
+    return [{ kind: "wait", id: wait.id, store, detail, visited: wait.status === "done" }];
   });
   const reservations: HistoryItem[] = pastReserves.flatMap((reservation) => {
     const store = stores.get(reservation.storeId);
     if (!store) return [];
     const detail = `${dateLabel(reservation.date, now)} ${reservation.time} · ${reservation.people}명`;
-    return [{ id: reservation.id, store, detail, visited: reservation.status === "booked" }];
+    return [{ kind: "reserve", id: reservation.id, store, detail, visited: reservation.status === "booked" }];
   });
 
   return (
@@ -103,7 +105,9 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
           />
         </div>
         <div aria-labelledby={`${PANEL_ID}-tab-wait`} className="px-5" hidden={tab !== "wait"} id={`${PANEL_ID}-wait`} role="tabpanel">
-          {status === "ready" ? (
+          {serverWaits.status !== "ready" ? (
+            <StoresNotice retry={serverWaits.retry} status={serverWaits.status} subject="웨이팅 정보" />
+          ) : status === "ready" ? (
             <HistoryList emptyTitle="지난 웨이팅이 없어요" items={waits} onReview={setReviewTarget} />
           ) : (
             <StoresNotice retry={retry} status={status} />
@@ -116,7 +120,7 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
             <StoresNotice retry={retry} status={status} />
           )}
         </div>
-        {reviewTarget && <ReviewSheet key={reviewTarget.id} onClose={() => setReviewTarget(null)} store={reviewTarget.store} visitId={reviewTarget.id} />}
+        {reviewTarget && <ReviewSheet fromWait={reviewTarget.kind === "wait"} key={reviewTarget.id} onClose={() => setReviewTarget(null)} store={reviewTarget.store} visitId={reviewTarget.id} />}
       </LoginRequired>
     </main>
   );

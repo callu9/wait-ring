@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { activeWait } from "@/features/user/state";
-import { useAppState } from "@/features/user/useAppState";
+import { useWaits } from "@/features/waiting/useWaits";
 
 const navigationItems: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "홈", icon: "home" },
@@ -24,7 +23,7 @@ function isActiveRoute(pathname: string, href: string) {
 export default function BottomNavigation({ pathname }: { pathname?: string }) {
   const currentPathname = usePathname();
   const activePathname = pathname ?? currentPathname;
-  const hasActiveWait = Boolean(activeWait(useAppState()));
+  const hasActiveWait = Boolean(useWaits().active);
 
   if (hiddenPrefixes.some((prefix) => activePathname.startsWith(prefix))) return null;
 

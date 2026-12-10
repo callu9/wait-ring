@@ -10,8 +10,8 @@ import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { storeRating, waitMinutes, type Store } from "@/features/store/store";
-import { activeWait } from "@/features/user/state";
 import { useAppState } from "@/features/user/useAppState";
+import { useWaits } from "@/features/waiting/useWaits";
 import KakaoMap from "./KakaoMap";
 import { ReserveSheet } from "./ReserveSheet";
 import { WaitSheet } from "./WaitSheet";
@@ -73,7 +73,7 @@ export default function StoreDetailView({ store }: { store: Store }) {
 
   const myReviews = state.reviews.filter((review) => review.storeId === store.id);
   const { count, rating } = storeRating(store, myReviews.map((review) => review.rating));
-  const waitingHere = activeWait(state)?.storeId === store.id;
+  const waitingHere = useWaits().active?.storeId === store.id;
   const likedCount = store.liked + (state.likedIds.includes(store.id) ? 1 : 0);
   const reason = unavailableReason(store);
 
@@ -257,7 +257,7 @@ export default function StoreDetailView({ store }: { store: Store }) {
         </div>
       </div>
 
-      <WaitSheet onClose={() => setSheet(null)} open={sheet === "wait"} store={store} />
+      {sheet === "wait" && <WaitSheet onClose={() => setSheet(null)} open store={store} />}
       {sheet === "reserve" && <ReserveSheet onClose={() => setSheet(null)} store={store} />}
     </main>
   );

@@ -2,6 +2,7 @@
 // 서버에서만 읽는다. 브라우저는 서버 컴포넌트가 넘겨준 값이나 /api/stores 응답으로 받는다.
 import "server-only";
 import type { Store } from "@/features/store/store";
+import { waitingTeams } from "./waits";
 
 const photo = (id: string) => `https://images.unsplash.com/photo-${id}`;
 
@@ -279,11 +280,19 @@ export const stores: Store[] = [
   },
 ];
 
+/** 목업의 대기 팀 수를 대기열의 현재 값으로 바꾼다. */
+const live = (store: Store): Store => ({ ...store, waitingTeams: waitingTeams(store) });
+
 export function getStore(id: number): Store | null {
-  return stores.find((store) => store.id === id) ?? null;
+  const store = stores.find((item) => item.id === id);
+  return store ? live(store) : null;
 }
 
 /** 목록 순서대로, 있는 매장만 돌려준다. */
 export function getStores(ids: number[]): Store[] {
-  return stores.filter((store) => ids.includes(store.id));
+  return listStores().filter((store) => ids.includes(store.id));
+}
+
+export function listStores(): Store[] {
+  return stores.map(live);
 }

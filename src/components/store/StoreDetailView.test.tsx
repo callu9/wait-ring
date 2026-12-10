@@ -1,8 +1,12 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { stores } from "@/server/stores";
-import { activeWait, login, sanitize } from "@/features/user/state";
+import { login, sanitize } from "@/features/user/state";
 import { reload, update } from "@/features/user/useAppState";
+import { WAITS_PATH, type WaitError } from "@/features/waiting/api";
+import { joinWait, listWaits } from "@/server/waits";
+import { recordRequests, server, signIn, signOut } from "@/test-utils/server";
 import StoreDetailView from "./StoreDetailView";
 
 const mockPush = jest.fn();
@@ -10,6 +14,17 @@ jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush, back: 
 
 const [, , sushi, , , , dimsum, brunch] = stores;
 const stored = () => sanitize(JSON.parse(window.localStorage.getItem("waitring:v2") ?? "null"));
+
+const loginAs = (nickname: string) => {
+  signIn(nickname);
+  update((state) => login(state, nickname));
+};
+async function openSheet() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "웨이팅 등록" }));
+  const dialog = within(screen.getByRole("dialog", { name: "웨이팅 등록" }));
+  return { user, dialog, submit: () => user.click(dialog.getByRole("button", { name: "2명 웨이팅 등록" })) };
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -40,7 +55,7 @@ test("asks a logged-out visitor to log in and come back to the store", async () 
 
 test("registers a wait with the chosen party and moves to the ticket", async () => {
   const user = userEvent.setup();
-  update((state) => login(state, "테스터"));
+  loginAs("테스터");
   render(<StoreDetailView store={brunch} />);
 
   await user.click(screen.getByRole("button", { name: "웨이팅 등록" }));
@@ -49,7 +64,77 @@ test("registers a wait with the chosen party and moves to the ticket", async () 
   await user.click(dialog.getByRole("button", { name: "아동 늘리기" }));
   await user.click(dialog.getByRole("button", { name: "4명 웨이팅 등록" }));
 
-  expect(activeWait(stored())).toMatchObject({ storeId: 8, adults: 3, children: 1, ahead: 2 });
+  expect(await screen.findByRole("link", { name: "내 순서 보기" })).toHaveAttribute("href", "/my-wait");
+  expect(listWaits("테스터")).toMatchObject([{ storeId: 8, adults: 3, children: 1, ahead: 2 }]);
   expect(mockPush).toHaveBeenCalledWith("/my-wait");
-  expect(screen.getByRole("link", { name: "내 순서 보기" })).toHaveAttribute("href", "/my-wait");
+  expect(stored().alarms.map((alarm) => alarm.title)).toEqual(["웨이팅이 등록됐어요"]);
+});
+
+test("이미 다른 매장에 웨이팅 중이면 어디인지 알려 주고 막는다", async () => {
+  loginAs("테스터");
+  joinWait("테스터", stores[4], 2, 0);
+  render(<StoreDetailView store={brunch} />);
+  // 다른 매장의 웨이팅은 버튼에 드러나지 않으므로 응답이 온 뒤에 연다.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  const { dialog } = await openSheet();
+
+  expect(await dialog.findByText(`${stores[4].name}에 웨이팅 중이에요. 웨이팅은 한 번에 한 곳만 걸 수 있어요.`)).toBeInTheDocument();
+});
+
+test("접수하는 사이 마감되면 마감이라고 알린다", async () => {
+  server.use(http.post(WAITS_PATH, () => HttpResponse.json<WaitError>({ error: "마감", code: "closed" }, { status: 409 })));
+  loginAs("테스터");
+  render(<StoreDetailView store={brunch} />);
+  const { dialog, submit } = await openSheet();
+  await submit();
+
+  expect(await dialog.findByText("오늘 웨이팅 접수가 마감됐어요.")).toBeInTheDocument();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test("세션이 끝났으면 로그아웃하고 다시 로그인하라고 알린다", async () => {
+  loginAs("테스터");
+  render(<StoreDetailView store={brunch} />);
+  const { dialog, submit } = await openSheet();
+  signOut();
+  await submit();
+
+  expect(await dialog.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fstore%2F8");
+  expect(stored().user).toBeNull();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test("연결이 끊기면 알리고, 다시 누르면 접수한다", async () => {
+  server.use(http.post(WAITS_PATH, () => HttpResponse.error(), { once: true }));
+  loginAs("테스터");
+  render(<StoreDetailView store={brunch} />);
+  const { dialog, submit } = await openSheet();
+  await submit();
+
+  expect(await dialog.findByRole("alert")).toHaveTextContent("웨이팅을 등록하지 못했어요");
+  await submit();
+
+  expect(await screen.findByRole("link", { name: "내 순서 보기" })).toBeInTheDocument();
+  expect(listWaits("테스터")).toHaveLength(1);
+});
+
+test("보내는 동안에는 버튼을 막아 한 번만 접수한다", async () => {
+  let respond = () => {};
+  const responded = new Promise<void>((resolve) => (respond = resolve));
+  server.use(http.post(WAITS_PATH, () => responded, { once: true }));
+  loginAs("테스터");
+  const requests = recordRequests();
+  render(<StoreDetailView store={brunch} />);
+  const { user, dialog, submit } = await openSheet();
+  await submit();
+
+  const pending = dialog.getByRole("button", { name: "등록하는 중이에요" });
+  expect(pending).toBeDisabled();
+  await user.click(pending);
+  respond();
+
+  expect(await screen.findByRole("link", { name: "내 순서 보기" })).toBeInTheDocument();
+  expect(listWaits("테스터")).toHaveLength(1);
+  // 화면과 시트가 열릴 때, 접수, 접수 뒤 다시 받기.
+  expect(requests.filter((path) => path === WAITS_PATH)).toHaveLength(4);
 });

@@ -107,8 +107,10 @@ async function mutate<T>(owner: string, path: string, init: RequestInit, onSucce
   } catch {
     return currentNickname() === owner ? "failed" : "stale";
   }
-  if (result !== "failed") await refetch(owner);
-  return result;
+  if (result === "failed") return result;
+  await refetch(owner);
+  // 다시 받는 사이에 계정이 바뀌었으면, 결과에 따라 화면을 옮기지 않는다.
+  return currentNickname() === owner ? result : "stale";
 }
 
 /** 서버가 돌려준 웨이팅을 목록에 먼저 반영한다. 다시 받기가 실패해도 화면이 맞고, 호출로 바뀌는 순간도 놓치지 않는다. */

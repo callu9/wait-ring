@@ -8,14 +8,19 @@ const STORAGE_KEY = "waitring:v2";
 
 let cache: AppState = emptyState;
 let loaded = false;
+/** 마지막 저장에 실패했다. 이때 저장소의 값은 이 탭의 상태보다 낡았다. */
+let unsaved = false;
 const listeners = new Set<() => void>();
+
+function parse(stored: string | null) {
+  return stored ? sanitize(JSON.parse(stored)) : emptyState;
+}
 
 function read(): AppState {
   if (!loaded) {
     loaded = true;
     try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      cache = stored ? sanitize(JSON.parse(stored)) : emptyState;
+      cache = parse(window.localStorage.getItem(STORAGE_KEY));
     } catch {
       cache = emptyState;
     }
@@ -23,8 +28,18 @@ function read(): AppState {
   return cache;
 }
 
-/** 렌더와 상관없이 지금 로그인한 닉네임. 늦게 온 응답이 누구 것인지 확인할 때 쓴다. */
+/**
+ * 지금 로그인한 닉네임. 늦게 온 응답이 누구 것인지 확인할 때 쓴다.
+ * 다른 탭이 저장했지만 storage 이벤트가 아직 오지 않았을 수 있어 저장소를 직접 읽는다. 읽거나 쓸 수 없으면 이 탭의 상태를 쓴다.
+ */
 export function currentNickname() {
+  if (!unsaved) {
+    try {
+      return parse(window.localStorage.getItem(STORAGE_KEY)).user?.nickname ?? null;
+    } catch {
+      // 아래의 이 탭 상태로 넘어간다.
+    }
+  }
   return read().user?.nickname ?? null;
 }
 
@@ -40,7 +55,9 @@ export function update(change: (state: AppState) => AppState) {
   cache = next;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    unsaved = false;
   } catch {
+    unsaved = true;
     // 저장 공간이 없거나 막혀 있어도 이번 탭에서는 계속 동작한다.
   }
   listeners.forEach((listener) => listener());

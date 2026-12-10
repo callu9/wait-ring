@@ -1,5 +1,9 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import type { ApiError } from "@/features/store/api";
+import { SESSION_PATH } from "@/features/waiting/api";
+import { server } from "@/test-utils/server";
 import { reload } from "@/features/user/useAppState";
 import { safeNext } from "./LoginRequired";
 import { LoginScreen } from "./LoginScreen";
@@ -34,8 +38,27 @@ test("logs in and returns to the screen that asked for login", async () => {
   await user.type(screen.getByLabelText("닉네임"), "맛집탐험가");
   await user.click(screen.getByRole("button", { name: "시작하기" }));
 
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/store/8"));
   expect(JSON.parse(window.localStorage.getItem("waitring:v2")!).user).toEqual({ nickname: "맛집탐험가" });
-  expect(mockReplace).toHaveBeenCalledWith("/store/8");
+});
+
+test("연결이 끊기거나 서버가 거절하면 알리고, 다시 누르면 로그인한다", async () => {
+  const user = userEvent.setup();
+  server.use(http.post(SESSION_PATH, () => HttpResponse.error(), { once: true }));
+  render(<LoginScreen />);
+  await user.type(screen.getByLabelText("닉네임"), "맛집탐험가");
+  const submit = () => user.click(screen.getByRole("button", { name: "시작하기" }));
+
+  await submit();
+  expect(await screen.findByRole("alert")).toHaveTextContent("로그인하지 못했어요");
+  expect(window.localStorage.getItem("waitring:v2")).toBeNull();
+
+  server.use(http.post(SESSION_PATH, () => HttpResponse.json<ApiError>({ error: "서버가 거절했어요" }, { status: 400 }), { once: true }));
+  await submit();
+  expect(await screen.findByText("서버가 거절했어요")).toBeInTheDocument();
+
+  await submit();
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
 });
 
 test("only returns to paths inside the app", () => {

@@ -5,15 +5,10 @@ import { Icon, Logo } from "@/components/ui/Icon";
 import { KeywordLink } from "@/components/ui/KeywordLink";
 import { AlarmBell, HomeTicket } from "@/components/waiting/HomeStatus";
 import { sortStores } from "@/features/discovery/search";
-import { stores } from "@/server/stores";
+import { listStores } from "@/server/stores";
 
-const categories = [...new Set(stores.map((store) => store.category))];
-const shortWaitStores = sortStores(stores.filter((store) => store.waitingOpen), "wait");
-const popularStores = sortStores(stores, "liked").slice(0, 5);
-const recentReviews = stores
-  .flatMap((store) => store.reviews.map((review) => ({ ...review, store })))
-  .sort((a, b) => b.date.localeCompare(a.date))
-  .slice(0, 3);
+// 대기 팀 수가 요청마다 달라진다. 미리 그려 두면 빌드 때 값에 멈춘다.
+export const dynamic = "force-dynamic";
 
 function SectionTitle({ children, description }: { children: string; description?: string }) {
   return (
@@ -25,6 +20,15 @@ function SectionTitle({ children, description }: { children: string; description
 }
 
 export default function HomePage() {
+  const stores = listStores();
+  const categories = [...new Set(stores.map((store) => store.category))];
+  const shortWaitStores = sortStores(stores.filter((store) => store.waitingOpen), "wait");
+  const popularStores = sortStores(stores, "liked").slice(0, 5);
+  const recentReviews = stores
+    .flatMap((store) => store.reviews.map((review) => ({ ...review, store })))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3);
+
   return (
     <main className="pb-10">
       <div className="flex min-h-16 items-center justify-between px-5 pr-3 pt-2">

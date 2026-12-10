@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
+import { getStore } from "@/server/stores";
 import { recordRequests, server } from "@/test-utils/server";
 import { MAX_STORE_IDS, STORES_PATH } from "./api";
 import { useStores } from "./useStores";
@@ -11,6 +12,7 @@ function Probe({ ids, label }: { ids: number[]; label: string }) {
   return (
     <>
       <p data-testid={label}>{`${status}:${[...stores.values()].map((store) => store.id).join(",")}`}</p>
+      <p data-testid={`${label}-teams`}>{[...stores.values()].map((store) => store.waitingTeams).join(",")}</p>
       <button onClick={retry}>retry {label}</button>
     </>
   );
@@ -44,7 +46,7 @@ test("목록이 늘면 아직 받지 않은 매장만 묻고, 받은 매장은 �
   expect(requests).toEqual(["/api/stores?ids=3", "/api/stores?ids=5"]);
 });
 
-test("서버에 없는 매장은 빠진 채로 끝나고 다시 묻지 않는다", async () => {
+test("서버에 없는 매장은 빠진 채로 끝나고, 같은 화면에서는 다시 묻지 않는다", async () => {
   const requests = recordRequests();
   const { rerender } = render(<Probe ids={[6, 998]} label="p" />);
 
@@ -73,4 +75,17 @@ test("연결이 끊겨도 오류로 알리고, 다시 시도하면 받아 온다
   await userEvent.click(screen.getByRole("button", { name: "retry p" }));
 
   expect(await screen.findByText("ready:7")).toBeInTheDocument();
+});
+
+test("받아 둔 매장은 바로 보여 주고, 화면을 새로 열면 뒤에서 다시 받아 바꾼다", async () => {
+  const first = render(<Probe ids={[8]} label="p" />);
+  await screen.findByText("ready:8");
+  first.unmount();
+  server.use(http.get(STORES_PATH, () => HttpResponse.json([{ ...getStore(8), waitingTeams: 7 }]), { once: true }));
+
+  render(<Probe ids={[8]} label="p" />);
+
+  expect(screen.getByTestId("p")).toHaveTextContent("ready:8");
+  expect(screen.getByTestId("p-teams")).toHaveTextContent("2");
+  await waitFor(() => expect(screen.getByTestId("p-teams")).toHaveTextContent("7"));
 });

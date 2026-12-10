@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { waitMinutes } from "@/features/store/store";
 import { useStores } from "@/features/store/useStores";
-import { activeWait, unreadCount } from "@/features/user/state";
+import { unreadCount } from "@/features/user/state";
 import { useAppState } from "@/features/user/useAppState";
+import { useWaits } from "@/features/waiting/useWaits";
 
 export function AlarmBell() {
   const unread = unreadCount(useAppState());
@@ -24,7 +25,7 @@ export function AlarmBell() {
 
 /** 진행 중인 웨이팅이 있으면 홈 맨 위에서 내 순서를 바로 보여 준다. 매장을 받지 못하면 그리지 않으며, 웨이팅 탭에서 다시 시도할 수 있다. */
 export function HomeTicket() {
-  const wait = activeWait(useAppState());
+  const { active: wait } = useWaits();
   const store = useStores(wait ? [wait.storeId] : []).stores.get(wait?.storeId ?? 0);
   if (!wait || !store) return null;
 

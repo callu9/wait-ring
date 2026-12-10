@@ -17,16 +17,13 @@ import { waitMinutes } from "@/features/store/store";
 import { useStores } from "@/features/store/useStores";
 import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
 import {
-  activeWait,
-  advanceWait,
   cancelReservation,
-  cancelWait,
-  enterWait,
   reservationTimestamp,
   upcomingReservations,
   type Reservation,
 } from "@/features/user/state";
 import { update, useAppState } from "@/features/user/useAppState";
+import { useWaits, type MutationResult } from "@/features/waiting/useWaits";
 
 type Tab = "wait" | "reserve";
 const PANEL_ID = "my-wait-panel";
@@ -48,11 +45,31 @@ function HistoryLink({ href, label }: { href: string; label: string }) {
 
 function WaitPanel() {
   const router = useRouter();
-  const wait = activeWait(useAppState());
+  const waits = useWaits();
+  const wait = waits.active;
   const { retry, status, stores } = useStores(wait ? [wait.storeId] : []);
   const store = wait && stores.get(wait.storeId);
   const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState<"cancel" | "enter" | "advance" | null>(null);
+  const [failed, setFailed] = useState(false);
 
+  // 404·409 는 화면이 뒤처졌다는 뜻이라 다시 받은 상태만 보여 주고, 닿지 못했을 때만 알린다.
+  async function run(action: "cancel" | "enter" | "advance", request: () => Promise<MutationResult>) {
+    setPending(action);
+    setFailed(false);
+    const result = await request();
+    setPending(null);
+    setFailed(result === "failed");
+    return result;
+  }
+
+  const failureNotice = failed && (
+    <p className="mt-3 rounded-xl bg-fill p-3 text-sm font-medium text-danger" role="alert">
+      요청을 처리하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.
+    </p>
+  );
+
+  if (waits.status !== "ready") return <StoresNotice retry={waits.retry} status={waits.status} subject="웨이팅 정보" />;
   if (status !== "ready") return <StoresNotice retry={retry} status={status} />;
   if (!wait) {
     return (
@@ -69,7 +86,7 @@ function WaitPanel() {
       confirmLabel="웨이팅 취소"
       description="취소하면 대기번호가 사라지고, 다시 등록하면 맨 뒤에서 기다려야 해요."
       onClose={() => setConfirming(false)}
-      onConfirm={() => update((state) => cancelWait(state, wait.id, Date.now()))}
+      onConfirm={() => run("cancel", () => waits.cancel(wait.id))}
       open={confirming}
       title="웨이팅을 취소할까요?"
     />
@@ -81,13 +98,14 @@ function WaitPanel() {
       <>
         <EmptyState
           action={
-            <AppButton onClick={() => setConfirming(true)} variant="secondary">
+            <AppButton disabled={pending !== null} onClick={() => setConfirming(true)} variant="secondary">
               웨이팅 취소
             </AppButton>
           }
           description="매장 정보가 없어 순서를 보여 줄 수 없어요. 취소하면 다른 매장에 웨이팅할 수 있어요."
           title={`${wait.storeName ?? "매장"} 정보를 찾을 수 없어요`}
         />
+        {failureNotice}
         <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
         {cancelDialog}
       </>
@@ -152,15 +170,15 @@ function WaitPanel() {
         </dl>
 
         <div className="mt-6 flex gap-2">
-          <button className={`${buttonBase} flex-1 bg-white/10 text-white hover:bg-white/20`} onClick={() => setConfirming(true)} type="button">
+          <button className={`${buttonBase} flex-1 bg-white/10 text-white hover:bg-white/20`} disabled={pending !== null} onClick={() => setConfirming(true)} type="button">
             웨이팅 취소
           </button>
           {called && (
             <button
               className={`${buttonBase} flex-1 bg-brand text-ink hover:bg-[#ff7038]`}
-              onClick={() => {
-                update((state) => enterWait(state, wait.id, Date.now()));
-                router.push("/etc/my-wait");
+              disabled={pending !== null}
+              onClick={async () => {
+                if ((await run("enter", () => waits.enter(wait.id))) === "ok") router.push("/etc/my-wait");
               }}
               type="button"
             >
@@ -174,12 +192,13 @@ function WaitPanel() {
         <section className="mt-4 rounded-2xl border border-dashed border-muted/50 p-4">
           <h3 className="text-xs font-bold text-muted">데모 전용</h3>
           <p className="mt-1 text-sm leading-6 text-body">매장 쪽 화면이 없어서, 앞 팀이 입장한 상황을 직접 만들어 볼 수 있어요.</p>
-          <AppButton className="mt-3" fullWidth onClick={() => update((state) => advanceWait(state, wait.id, Date.now()))} variant="secondary">
+          <AppButton className="mt-3" disabled={pending !== null} fullWidth onClick={() => run("advance", () => waits.advance(wait.storeId))} variant="secondary">
             앞 팀 입장시키기
           </AppButton>
         </section>
       )}
 
+      {failureNotice}
       <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
       {cancelDialog}
     </>

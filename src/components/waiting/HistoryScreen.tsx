@@ -14,6 +14,7 @@ import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
 import { pastReservations } from "@/features/user/state";
 import { useStores } from "@/features/store/useStores";
 import { useAppState, useNow } from "@/features/user/useAppState";
+import { useWaits } from "@/features/waiting/useWaits";
 import { ReviewSheet } from "./ReviewSheet";
 
 type Tab = "wait" | "reserve";
@@ -68,8 +69,16 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
   const now = useNow();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [reviewTarget, setReviewTarget] = useState<HistoryItem | null>(null);
+  // 계정이 바뀌면 앞사람이 고른 방문은 버린다.
+  const nickname = state.user?.nickname;
+  const [targetOwner, setTargetOwner] = useState(nickname);
+  if (targetOwner !== nickname) {
+    setTargetOwner(nickname);
+    setReviewTarget(null);
+  }
 
-  const pastWaits = state.waits.filter((wait) => wait.status === "done" || wait.status === "canceled");
+  const serverWaits = useWaits();
+  const pastWaits = serverWaits.waits.filter((wait) => wait.status === "done" || wait.status === "canceled");
   const pastReserves = pastReservations(state, now);
   const { retry, status, stores } = useStores([...pastWaits, ...pastReserves].map((item) => item.storeId));
 
@@ -103,7 +112,9 @@ export function HistoryScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
           />
         </div>
         <div aria-labelledby={`${PANEL_ID}-tab-wait`} className="px-5" hidden={tab !== "wait"} id={`${PANEL_ID}-wait`} role="tabpanel">
-          {status === "ready" ? (
+          {serverWaits.status !== "ready" ? (
+            <StoresNotice retry={serverWaits.retry} status={serverWaits.status} subject="웨이팅 정보" />
+          ) : status === "ready" ? (
             <HistoryList emptyTitle="지난 웨이팅이 없어요" items={waits} onReview={setReviewTarget} />
           ) : (
             <StoresNotice retry={retry} status={status} />

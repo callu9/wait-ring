@@ -1,2 +1,5 @@
-import { ReviewHistoryScreen } from "@/components/account/UserScreens";
-export default function ReviewHistoryPage() { return <ReviewHistoryScreen />; }
+import { ReviewHistoryScreen } from "@/components/account/ReviewHistoryScreen";
+
+export default function ReviewHistoryPage() {
+  return <ReviewHistoryScreen />;
+}

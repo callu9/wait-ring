@@ -1,2 +1,5 @@
-import { EtcScreen } from "@/components/account/UserScreens";
-export default function EtcPage() { return <EtcScreen />; }
+import { MoreScreen } from "@/components/account/MoreScreen";
+
+export default function EtcPage() {
+  return <MoreScreen />;
+}

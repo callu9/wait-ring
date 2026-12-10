@@ -1,2 +1,5 @@
-import { MyWaitScreen } from "@/components/account/UserScreens";
-export default function WaitHistoryPage() { return <MyWaitScreen history />; }
+import { HistoryScreen } from "@/components/waiting/HistoryScreen";
+
+export default function WaitHistoryPage() {
+  return <HistoryScreen />;
+}

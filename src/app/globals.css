@@ -1,36 +1,74 @@
 @import "tailwindcss";
 
-:root {
+@theme {
+  --color-canvas: #f2f3f5;
+  --color-surface: #ffffff;
+  --color-fill: #f5f6f8;
+  --color-line: #eceef1;
+  --color-ink: #16181d;
+  --color-body: #4a4f59;
+  --color-muted: #646b78;
+  /* brand 는 링·점 같은 그래픽용, brand-ink 는 글자와 버튼 배경용(흰 글자 대비 4.5:1 이상). */
+  --color-brand: #ff5b1a;
+  --color-brand-ink: #d83b01;
+  --color-brand-soft: #fff1ea;
+  --color-ok: #067647;
+  --color-ok-soft: #e7f6ee;
+  --color-danger: #c4281c;
+  --color-focus: #2563eb;
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR",
+    "Malgun Gothic", system-ui, sans-serif;
+
+  --animate-sheet: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade-in 160ms ease-out;
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+html {
   color-scheme: light;
-  --canvas: #fff9f5;
-  --surface: #ffffff;
-  --surface-warm: #fff0e6;
-  --text-strong: #24150e;
-  --text-default: #523b2f;
-  --text-muted: #76665d;
-  --line: #e9dad0;
-  --primary: #b54708;
-  --primary-pressed: #8f3607;
-  --primary-soft: #fde9dd;
-  --focus: #155eef;
-  --danger: #b42318;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  background: var(--canvas);
-  color: var(--text-default);
+  background: var(--color-canvas);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  /* 한글은 어절 단위로 줄을 바꾸되, 끊을 곳이 없는 긴 문자열은 화면을 넘기지 않는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }

@@ -1,0 +1,257 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { LoginRequired } from "@/components/account/LoginRequired";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { AppButton, buttonBase, buttonVariants } from "@/components/ui/AppButton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Icon } from "@/components/ui/Icon";
+import { Photo } from "@/components/ui/Photo";
+import { Ring } from "@/components/ui/Ring";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { getStore, waitMinutes } from "@/features/store/store";
+import { dateLabel, dateTimeLabel, partyLabel } from "@/features/user/format";
+import {
+  activeWait,
+  advanceWait,
+  cancelReservation,
+  cancelWait,
+  enterWait,
+  reservationTimestamp,
+  upcomingReservations,
+  type Reservation,
+} from "@/features/user/state";
+import { update, useAppState } from "@/features/user/useAppState";
+
+type Tab = "wait" | "reserve";
+const PANEL_ID = "my-wait-panel";
+
+const findStoresLink = (
+  <Link className={`${buttonBase} ${buttonVariants.primary}`} href="/search">
+    맛집 찾기
+  </Link>
+);
+
+function HistoryLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link className="mt-4 flex min-h-12 items-center justify-between rounded-xl bg-fill px-4 text-sm font-bold text-body" href={href}>
+      {label}
+      <Icon className="size-4 text-muted" name="chevron" />
+    </Link>
+  );
+}
+
+function WaitPanel() {
+  const router = useRouter();
+  const wait = activeWait(useAppState());
+  const store = wait && getStore(wait.storeId);
+  const [confirming, setConfirming] = useState(false);
+
+  if (!wait || !store) {
+    return (
+      <>
+        <EmptyState action={findStoresLink} description="매장에서 웨이팅을 등록하면 여기에서 내 순서를 볼 수 있어요." title="진행 중인 웨이팅이 없어요" />
+        <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
+      </>
+    );
+  }
+
+  const called = wait.status === "called";
+  const minutes = waitMinutes(wait.ahead, store);
+  const progress = wait.initialAhead === 0 ? 1 : (wait.initialAhead - wait.ahead) / wait.initialAhead;
+  const statusText = called ? "입장 차례예요. 매장으로 와 주세요." : `내 앞 ${wait.ahead}팀, 약 ${minutes}분 남았어요.`;
+
+  return (
+    <>
+      <article className="rounded-3xl bg-ink p-6 text-white">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-brand">{called ? "입장 차례" : "웨이팅 중"}</p>
+            <h2 className="mt-1 truncate text-xl font-bold">
+              <Link className="underline-offset-4 hover:underline" href={`/store/${store.id}`}>
+                {store.name}
+              </Link>
+            </h2>
+          </div>
+          <p className="shrink-0 text-right">
+            <span className="block text-sm text-white/70">대기번호</span>
+            <strong className="text-2xl font-extrabold tabular-nums">{wait.number}</strong>
+          </p>
+        </div>
+
+        <div className="my-7 flex justify-center">
+          <Ring label={statusText} progress={progress}>
+            {called ? (
+              <>
+                <p className="text-3xl font-extrabold">입장</p>
+                <p className="mt-1 text-sm text-white/70">매장으로 와 주세요</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-white/70">내 앞</p>
+                <p className="text-5xl font-extrabold tabular-nums">
+                  {wait.ahead}
+                  <span className="ml-0.5 text-xl">팀</span>
+                </p>
+                <p className="mt-1 text-sm text-white/70">약 {minutes}분</p>
+              </>
+            )}
+          </Ring>
+        </div>
+        <p aria-live="polite" className="sr-only" role="status">
+          {statusText}
+        </p>
+
+        <dl className="grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-sm">
+          <div>
+            <dt className="text-white/70">인원</dt>
+            <dd className="mt-0.5 font-bold">{partyLabel(wait.adults, wait.children)}</dd>
+          </div>
+          <div>
+            <dt className="text-white/70">등록 시각</dt>
+            <dd className="mt-0.5 font-bold">{dateTimeLabel(wait.createdAt)}</dd>
+          </div>
+        </dl>
+
+        <div className="mt-6 flex gap-2">
+          <button className={`${buttonBase} flex-1 bg-white/10 text-white hover:bg-white/20`} onClick={() => setConfirming(true)} type="button">
+            웨이팅 취소
+          </button>
+          {called && (
+            <button
+              className={`${buttonBase} flex-1 bg-brand text-ink hover:bg-[#ff7038]`}
+              onClick={() => {
+                update((state) => enterWait(state, wait.id, Date.now()));
+                router.push("/etc/my-wait");
+              }}
+              type="button"
+            >
+              입장 완료
+            </button>
+          )}
+        </div>
+      </article>
+
+      {!called && (
+        <section className="mt-4 rounded-2xl border border-dashed border-muted/50 p-4">
+          <h3 className="text-xs font-bold text-muted">데모 전용</h3>
+          <p className="mt-1 text-sm leading-6 text-body">매장 쪽 화면이 없어서, 앞 팀이 입장한 상황을 직접 만들어 볼 수 있어요.</p>
+          <AppButton className="mt-3" fullWidth onClick={() => update((state) => advanceWait(state, wait.id, Date.now()))} variant="secondary">
+            앞 팀 입장시키기
+          </AppButton>
+        </section>
+      )}
+
+      <HistoryLink href="/etc/my-wait" label="지난 웨이팅 내역" />
+
+      <ConfirmDialog
+        cancelLabel="계속 기다리기"
+        confirmLabel="웨이팅 취소"
+        description="취소하면 대기번호가 사라지고, 다시 등록하면 맨 뒤에서 기다려야 해요."
+        onClose={() => setConfirming(false)}
+        onConfirm={() => update((state) => cancelWait(state, wait.id, Date.now()))}
+        open={confirming}
+        title="웨이팅을 취소할까요?"
+      />
+    </>
+  );
+}
+
+function ReservePanel() {
+  // 목록의 기준 시각. 화면을 열어 둔 사이 방문 시각이 지난 예약은 취소할 수 없으므로, 취소를 누른 시각으로 새로 잡아 목록에서 내린다.
+  const [now, setNow] = useState(() => Date.now());
+  const reservations = upcomingReservations(useAppState(), now);
+  const [target, setTarget] = useState<Reservation | null>(null);
+  const [notice, setNotice] = useState("");
+
+  function cancel(reservation: Reservation) {
+    const canceledAt = Date.now();
+    const passed = reservationTimestamp(reservation.date, reservation.time) <= canceledAt;
+    setNow(canceledAt);
+    setNotice(passed ? "예약 시간이 지나서 취소할 수 없어요. 지난 예약 내역에서 볼 수 있어요." : "");
+    update((state) => cancelReservation(state, reservation.id, canceledAt));
+  }
+
+  return (
+    <>
+      <p className={notice ? "mb-3 rounded-xl bg-fill p-3 text-sm text-body" : "sr-only"} role="status">
+        {notice}
+      </p>
+      {reservations.length === 0 ? (
+        <EmptyState action={findStoresLink} description="예약을 받는 매장에서 날짜와 시간을 골라 예약해 보세요." icon="calendar" title="다가오는 예약이 없어요" />
+      ) : (
+        <ul className="space-y-3">
+          {reservations.map((reservation) => {
+            const store = getStore(reservation.storeId);
+            if (!store) return null;
+            return (
+              <li className="rounded-2xl border border-line p-4" key={reservation.id}>
+                <Link className="flex items-center gap-3.5 rounded-xl" href={`/store/${store.id}`}>
+                  <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-fill">
+                    <Photo alt="" className="object-cover" fill sizes="56px" src={store.images[0]} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold text-ink">{store.name}</span>
+                    <span className="mt-0.5 block text-sm text-muted">{store.address}</span>
+                  </span>
+                </Link>
+                <p className="mt-4 text-lg font-extrabold tabular-nums text-ink">
+                  {dateLabel(reservation.date, now)} {reservation.time}
+                  <span className="ml-2 text-sm font-bold text-muted">{reservation.people}명</span>
+                </p>
+                <AppButton className="mt-3" fullWidth onClick={() => setTarget(reservation)} variant="secondary">
+                  예약 취소
+                </AppButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <HistoryLink href="/etc/my-wait/reserve" label="지난 예약 내역" />
+
+      <ConfirmDialog
+        cancelLabel="예약 유지"
+        confirmLabel="예약 취소"
+        description="취소한 예약은 되돌릴 수 없어요. 다시 방문하려면 새로 예약해야 해요."
+        onClose={() => setTarget(null)}
+        onConfirm={() => target && cancel(target)}
+        open={target !== null}
+        title="예약을 취소할까요?"
+      />
+    </>
+  );
+}
+
+export function MyWaitScreen({ initialTab = "wait" }: { initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  return (
+    <main className="pb-10">
+      <PageHeader title="웨이팅" />
+      <LoginRequired description="웨이팅과 예약은 로그인한 뒤에 볼 수 있어요.">
+        <div className="mt-1 px-5">
+          <SegmentedControl
+            items={[
+              { label: "웨이팅", value: "wait" },
+              { label: "예약", value: "reserve" },
+            ]}
+            label="내역 종류"
+            onChange={setTab}
+            panelId={PANEL_ID}
+            value={tab}
+          />
+        </div>
+        <div aria-labelledby={`${PANEL_ID}-tab-wait`} className="px-5 pt-5" hidden={tab !== "wait"} id={`${PANEL_ID}-wait`} role="tabpanel">
+          <WaitPanel />
+        </div>
+        <div aria-labelledby={`${PANEL_ID}-tab-reserve`} className="px-5 pt-5" hidden={tab !== "reserve"} id={`${PANEL_ID}-reserve`} role="tabpanel">
+          <ReservePanel />
+        </div>
+      </LoginRequired>
+    </main>
+  );
+}

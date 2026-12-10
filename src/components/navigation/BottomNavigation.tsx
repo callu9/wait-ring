@@ -1,73 +1,63 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import etcActiveIcon from "@/image/etc-activate.png";
-import etcIcon from "@/image/etc.png";
-import likedActiveIcon from "@/image/liked-activate.png";
-import likedIcon from "@/image/liked.png";
-import mainActiveIcon from "@/image/main-activate.png";
-import mainIcon from "@/image/main.png";
-import myWaitActiveIcon from "@/image/my-wait-activate.png";
-import myWaitIcon from "@/image/my-wait.png";
-import searchActiveIcon from "@/image/search-activate.png";
-import searchIcon from "@/image/search.png";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { activeWait } from "@/features/user/state";
+import { useAppState } from "@/features/user/useAppState";
 
-type NavigationItem = {
-  href: string;
-  label: string;
-  icon: StaticImageData;
-  activeIcon: StaticImageData;
-};
-
-const navigationItems: NavigationItem[] = [
-  { href: "/", label: "홈", icon: mainIcon, activeIcon: mainActiveIcon },
-  { href: "/search", label: "검색", icon: searchIcon, activeIcon: searchActiveIcon },
-  { href: "/my-wait", label: "나의 웨이팅", icon: myWaitIcon, activeIcon: myWaitActiveIcon },
-  { href: "/liked", label: "찜", icon: likedIcon, activeIcon: likedActiveIcon },
-  { href: "/etc", label: "더보기", icon: etcIcon, activeIcon: etcActiveIcon },
+const navigationItems: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "홈", icon: "home" },
+  { href: "/search", label: "검색", icon: "search" },
+  { href: "/my-wait", label: "웨이팅", icon: "ticket" },
+  { href: "/liked", label: "찜", icon: "heart" },
+  { href: "/etc", label: "마이", icon: "user" },
 ];
+
+// 탭 안에서 한 단계 들어간 화면은 뒤로가기가 있는 머리말을 쓰고 탭 바를 숨긴다.
+const hiddenPrefixes = ["/store/", "/login", "/signup", "/alarm", "/etc/"];
 
 function isActiveRoute(pathname: string, href: string) {
   return href === "/" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-type BottomNavigationProps = {
-  pathname?: string;
-};
-
-export default function BottomNavigation({ pathname }: BottomNavigationProps) {
+export default function BottomNavigation({ pathname }: { pathname?: string }) {
   const currentPathname = usePathname();
   const activePathname = pathname ?? currentPathname;
+  const hasActiveWait = Boolean(activeWait(useAppState()));
+
+  if (hiddenPrefixes.some((prefix) => activePathname.startsWith(prefix))) return null;
 
   return (
-    <nav
-      aria-label="주요 메뉴"
-      className="fixed inset-x-0 bottom-0 z-10 flex h-[calc(72px+env(safe-area-inset-bottom))] justify-center border-t border-[var(--line)] bg-[var(--surface)] shadow-[0_-4px_18px_rgba(36,21,14,0.06)]"
-    >
-      {navigationItems.map((item) => {
-        const isActive = isActiveRoute(activePathname, item.href);
+    <>
+      <div aria-hidden="true" className="h-[calc(64px+env(safe-area-inset-bottom))]" />
+      <nav
+        aria-label="주요 메뉴"
+        className="fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-[480px] border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
+        {navigationItems.map((item) => {
+          const isActive = isActiveRoute(activePathname, item.href);
+          const showDot = item.href === "/my-wait" && hasActiveWait;
 
-        return (
-          <Link
-            aria-current={isActive ? "page" : undefined}
-            aria-label={item.label}
-            className={`relative flex min-h-[72px] w-1/5 max-w-[88px] flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-bold transition-colors ${isActive ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
-            href={item.href}
-            key={item.href}
-          >
-            <Image
-              alt=""
-              className="h-5 w-5 object-contain"
-              priority={item.href === "/"}
-              src={isActive ? item.activeIcon : item.icon}
-            />
-            <span>{item.label}</span>
-            {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-1 rounded-full bg-[var(--primary)]" />}
-          </Link>
-        );
-      })}
-    </nav>
+          return (
+            <Link
+              aria-current={isActive ? "page" : undefined}
+              className={`flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors ${isActive ? "text-ink" : "text-muted hover:text-body"}`}
+              href={item.href}
+              key={item.href}
+            >
+              <span className="relative">
+                <Icon className="size-6" name={item.icon} />
+                {showDot && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-brand ring-2 ring-surface" />}
+              </span>
+              <span>
+                {item.label}
+                {showDot && <span className="sr-only"> (진행 중)</span>}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

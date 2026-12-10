@@ -1,15 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import AppShell from "@/components/layout/AppShell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "웨이링 | 맛집 웨이팅",
-  description: "쉽고 빠르게 맛집 웨이팅과 예약을 시작하세요.",
+  title: "웨이링 | 원격 웨이팅",
+  description: "원격으로 웨이팅을 걸고 내 순서를 확인하세요.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko">
       <body>
